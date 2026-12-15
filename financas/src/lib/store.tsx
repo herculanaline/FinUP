@@ -1,0 +1,87 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { supabase } from './supabase'
+import type { Account, Category, Goal, Profile, ScopeFilter, Transaction } from './types'
+
+interface Store {
+  session: Session | null
+  loading: boolean
+  profile: Profile | null
+  accounts: Account[]
+  categories: Category[]
+  transactions: Transaction[]
+  goals: Goal[]
+  scope: ScopeFilter
+  setScope: (s: ScopeFilter) => void
+  reload: () => Promise<void>
+}
+
+const Ctx = createContext<Store>(null as unknown as Store)
+export const useStore = () => useContext(Ctx)
+
+/** Busca todas as linhas (o Supabase limita 1000 por requisição). */
+async function fetchAll<T>(table: string, order: string): Promise<T[]> {
+  const out: T[] = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from(table).select('*').order(order).range(from, from + 999)
+    if (error) throw error
+    out.push(...((data ?? []) as T[]))
+    if (!data || data.length < 1000) break
+  }
+  return out
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [goals, setGoals] = useState<Goal[]>([])
+  const [scope, setScopeState] = useState<ScopeFilter>('todos')
+
+  const reload = useCallback(async () => {
+    const { data: s } = await supabase.auth.getSession()
+    if (!s.session) return
+    const [p, a, c, t, g] = await Promise.all([
+      supabase.from('profiles').select('*').single(),
+      fetchAll<Account>('accounts', 'created_at'),
+      fetchAll<Category>('categories', 'name'),
+      fetchAll<Transaction>('transactions', 'date'),
+      fetchAll<Goal>('goals', 'target_date'),
+    ])
+    const prof = p.data as Profile | null
+    setProfile(prof)
+    setAccounts(a.map((x) => ({ ...x, initial_balance: Number(x.initial_balance) })))
+    setCategories(c)
+    setTransactions(t.map((x) => ({ ...x, amount: Number(x.amount) })))
+    setGoals(g.map((x) => ({ ...x, target_amount: Number(x.target_amount), saved_amount: Number(x.saved_amount) })))
+    if (prof && prof.mode !== 'ambos') setScopeState(prof.mode)
+  }, [])
+
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data }) => {
+      setSession(data.session)
+      if (data.session) await reload()
+      setLoading(false)
+    })
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      setSession(s)
+      if (s) reload()
+      else { setProfile(null); setAccounts([]); setTransactions([]); setGoals([]); setCategories([]) }
+    })
+    return () => sub.subscription.unsubscribe()
+  }, [reload])
+
+  const setScope = (s: ScopeFilter) => {
+    if (profile && profile.mode !== 'ambos') return
+    setScopeState(s)
+  }
+
+  return (
+    <Ctx.Provider value={{ session, loading, profile, accounts, categories, transactions, goals, scope, setScope, reload }}>
+      {children}
+    </Ctx.Provider>
+  )
+}
