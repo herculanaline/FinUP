@@ -60,6 +60,51 @@ create unique index if not exists inv_mov_transaction on public.investment_movem
 -- O saldo informado vale no fim desta data; só lançamentos depois dela alteram o saldo.
 alter table public.accounts add column if not exists balance_date date;
 
+-- ---------- Cartões de crédito, dívidas e score ----------
+alter table public.profiles add column if not exists credit_score integer;
+alter table public.profiles add column if not exists credit_score_date date;
+
+create table if not exists public.credit_cards (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  scope text not null check (scope in ('pessoal','mei')),
+  name text not null,
+  bank text,
+  credit_limit numeric(14,2) not null default 0,
+  closing_day smallint check (closing_day between 1 and 31),
+  due_day smallint check (due_day between 1 and 31),
+  open_amount numeric(14,2) not null default 0,     -- fatura aberta (ainda não fechou)
+  closed_amount numeric(14,2) not null default 0,   -- fatura fechada a pagar
+  future_installments numeric(14,2) not null default 0, -- compras parceladas que vão cair nas próximas faturas
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.debts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  scope text not null check (scope in ('pessoal','mei')),
+  name text not null,
+  creditor text,
+  type text not null default 'emprestimo',
+  original_amount numeric(14,2) not null default 0,
+  balance numeric(14,2) not null default 0,          -- saldo devedor atual
+  installment numeric(14,2) not null default 0,      -- valor da parcela
+  installments_total integer not null default 0,
+  installments_paid integer not null default 0,
+  monthly_rate numeric(7,3) not null default 0,      -- juros ao mês (%)
+  due_day smallint check (due_day between 1 and 31),
+  negative boolean not null default false,           -- negativada (Serasa/SPC)
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.credit_cards enable row level security;
+alter table public.debts enable row level security;
+drop policy if exists "own cards" on public.credit_cards;
+create policy "own cards" on public.credit_cards for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "own debts" on public.debts;
+create policy "own debts" on public.debts for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
 -- Categorias novas/atualizadas para quem já tem conta
 update public.categories
    set keywords = array(select distinct unnest(keywords || array['cofrinho','caixinha','porquinho','rdb','guardado','dinheiro guardado','guardar']))
@@ -71,10 +116,14 @@ from public.profiles p
 cross join (values
   ('Resgate de investimento','entrada','pessoal', array['resgate','resgatado','dinheiro resgatado','resg ']),
   ('Resgate de investimento','entrada','mei',     array['resgate','resgatado','dinheiro resgatado','resg ']),
-  ('Aplicação financeira',   'saida',  'mei',     array['aplicacao','aplicação','cdb','cofrinho','caixinha','rdb','tesouro','dinheiro guardado','guardado'])
+  ('Aplicação financeira',   'saida',  'mei',     array['aplicacao','aplicação','cdb','cofrinho','caixinha','rdb','tesouro','dinheiro guardado','guardado']),
+  ('Transferência entre contas','entrada','pessoal', array['mesma titularidade']),
+  ('Transferência entre contas','saida',  'pessoal', array['mesma titularidade']),
+  ('Transferência entre contas','entrada','mei',     array['mesma titularidade']),
+  ('Transferência entre contas','saida',  'mei',     array['mesma titularidade'])
 ) as v(name, kind, scope, keywords)
 where not exists (
-  select 1 from public.categories c where c.user_id = p.id and c.name = v.name and c.scope = v.scope
+  select 1 from public.categories c where c.user_id = p.id and c.name = v.name and c.scope = v.scope and c.kind = v.kind
 );
 
 update public.categories
@@ -107,6 +156,10 @@ begin
     (new.id, 'Investimentos',  'saida',   'pessoal', array['aplicacao','aplicação','tesouro','cdb','corretora','cofrinho','caixinha','porquinho','rdb','guardado','dinheiro guardado','guardar']),
     (new.id, 'Resgate de investimento','entrada','pessoal', array['resgate','resgatado','dinheiro resgatado','resg ']),
     (new.id, 'Outras saídas',  'saida',   'pessoal', array[]::text[]),
+    (new.id, 'Transferência entre contas','entrada','pessoal', array['mesma titularidade']),
+    (new.id, 'Transferência entre contas','saida','pessoal', array['mesma titularidade']),
+    (new.id, 'Transferência entre contas','entrada','mei', array['mesma titularidade']),
+    (new.id, 'Transferência entre contas','saida','mei', array['mesma titularidade']),
     -- MEI
     (new.id, 'Vendas/Serviços','entrada', 'mei', array['pix recebido','venda','nf','recebimento','maquininha','stone','cielo','pagseguro','mercado pago']),
     (new.id, 'Outras receitas','entrada', 'mei', array[]::text[]),

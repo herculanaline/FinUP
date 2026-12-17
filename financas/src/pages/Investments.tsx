@@ -5,7 +5,7 @@ import { Plus, ArrowDownToLine, ArrowUpFromLine, RefreshCw, History, Trash2, X, 
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
 import { averages, balances, inScope, monthly } from '../lib/finance'
-import { evolution, invTypes, isInvestmentCategory, projectPortfolio, rateLabel, summarize, typeInfo, type InvRow } from '../lib/investments'
+import { evolution, invTypes, isInvestmentCategory, isNeutralCategory, projectPortfolio, rateLabel, summarize, typeInfo, type InvRow } from '../lib/investments'
 import { axis } from '../lib/format'
 import { brl, scopeLabel, type InvType, type RateKind, type Scope } from '../lib/types'
 
@@ -27,7 +27,7 @@ export default function Investments() {
   const rates = { cdi_rate: profile?.cdi_rate ?? 14.9, ipca_rate: profile?.ipca_rate ?? 4.5 }
   const data = useMemo(() => {
     const sum = summarize(investments, movements, rates, scope)
-    const exclude = new Set(categories.filter((c) => isInvestmentCategory(c.name)).map((c) => c.id))
+    const exclude = new Set(categories.filter((c) => isNeutralCategory(c.name)).map((c) => c.id))
     const avg = averages(monthly(transactions, scope, 12, exclude), 3)
     const reserveMonths = scope === 'mei' ? 3 : 6
     const reserve = avg.saidas * reserveMonths

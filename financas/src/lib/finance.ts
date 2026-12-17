@@ -3,10 +3,25 @@ import type { Account, Category, Goal, Scope, ScopeFilter, Transaction } from '.
 
 export const inScope = (s: Scope, f: ScopeFilter) => f === 'todos' || s === f
 
-export function autoCategorize(desc: string, amount: number, scope: Scope, cats: Category[]): string | null {
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/** A descrição cita o próprio titular (ex.: Pix para outra conta sua)? */
+export function isOwnTransfer(desc: string, ownerName?: string | null) {
+  const d = norm(desc)
+  if (/mesma titularidade/.test(d)) return true
+  const parts = norm(ownerName ?? '').split(/\s+/).filter((p) => p.length > 2 && !['dos', 'das', 'de', 'da', 'do'].includes(p))
+  if (parts.length < 2) return false
+  return d.includes(parts[0]) && d.includes(parts[parts.length - 1])
+}
+
+export function autoCategorize(desc: string, amount: number, scope: Scope, cats: Category[], ownerName?: string | null): string | null {
   const d = desc.toLowerCase()
   const kind = amount >= 0 ? 'entrada' : 'saida'
   const pool = cats.filter((c) => c.scope === scope && c.kind === kind)
+  if (isOwnTransfer(desc, ownerName)) {
+    const t = pool.find((c) => /^transfer[êe]ncia entre contas$/i.test(c.name))
+    if (t) return t.id
+  }
   const hit = pool.find((c) => c.keywords.some((k) => k && d.includes(k.toLowerCase())))
   if (hit) return hit.id
   const fallback = pool.find((c) => /^outra/i.test(c.name))

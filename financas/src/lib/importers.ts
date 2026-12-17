@@ -78,7 +78,7 @@ export function parseOFX(text: string): ParsedTx[] {
     if (fitid) out.push({ ...row, external_id: `ofx-${fitid}` })
     else noId.push(row)
   }
-  return [...out, ...withStableIds(noId, 'ofx')]
+  return [...out, ...withStableIds(noId, 'ofx')].filter((r) => !isBalanceLine(r.description))
 }
 
 // ---------------- CSV ----------------
@@ -136,5 +136,8 @@ export function parseCSV(p: CsvPreview, map: { date: number; description: number
       // ignora linhas de saldo/rodapé que não são transações
     }
   }
-  return withStableIds(rows, 'csv')
+  return withStableIds(rows.filter((r) => !isBalanceLine(r.description)), 'csv')
 }
+
+/** Linha de saldo do extrato (não é lançamento). */
+export const isBalanceLine = (desc: string) => /^\s*saldo\b|\bsaldo (anterior|do dia|dia|final|em conta|atual|bloqueado|dispon[íi]vel)/i.test(desc)

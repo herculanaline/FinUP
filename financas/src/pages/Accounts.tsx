@@ -38,6 +38,13 @@ export default function Accounts() {
     reload()
   }
 
+  async function useStatementsOnly(a: Account) {
+    if (!confirm(`Zerar o saldo inicial de "${a.name}"? O saldo passa a ser só a soma dos lançamentos importados.`)) return
+    const { error } = await supabase.from('accounts').update({ initial_balance: 0, balance_date: null }).eq('id', a.id)
+    if (error) return setErr(error.message)
+    reload()
+  }
+
   async function saveRename() {
     if (!rename?.name.trim()) return
     await supabase.from('accounts').update({ name: rename.name.trim() }).eq('id', rename.id)
@@ -86,7 +93,7 @@ export default function Accounts() {
                 <div className="text-xs text-slate-500 mt-1">
                   {a.balance_date
                     ? `${brl(a.initial_balance)} informado em ${fmtDate(a.balance_date)}${after ? ` + ${after} lançamento${after > 1 ? 's' : ''} depois` : ''}`
-                    : 'Saldo inicial sem data: ajuste o saldo para ele ficar igual ao do banco.'}
+                    : a.initial_balance ? `${brl(a.initial_balance)} de saldo inicial + todos os lançamentos importados` : 'Soma dos lançamentos importados'}
                 </div>
               </div>
               {adjust?.id === a.id ? (
@@ -100,9 +107,14 @@ export default function Accounts() {
                   <p className="text-xs text-slate-500 basis-full">Os lançamentos até essa data ficam como histórico; os posteriores somam ou subtraem do saldo.</p>
                 </div>
               ) : (
-                <button className="btn-ghost py-1.5" onClick={() => setAdjust({ id: a.id, balance: String(accountBalance(a, transactions).toFixed(2)).replace('.', ','), date: today() })}>
-                  Ajustar saldo
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button className="btn-ghost py-1.5" onClick={() => setAdjust({ id: a.id, balance: String(accountBalance(a, transactions).toFixed(2)).replace('.', ','), date: today() })}>
+                    Ajustar saldo
+                  </button>
+                  {(a.initial_balance !== 0 || a.balance_date) && (
+                    <button className="btn-ghost py-1.5" onClick={() => useStatementsOnly(a)}>Zerar saldo inicial</button>
+                  )}
+                </div>
               )}
             </div>
           )

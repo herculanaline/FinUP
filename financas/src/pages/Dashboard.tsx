@@ -3,19 +3,20 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveCo
 import { useStore } from '../lib/store'
 import { advice, averages, balances, categoryBreakdown, monthly } from '../lib/finance'
 import { brl } from '../lib/types'
-import { isInvestmentCategory, summarize } from '../lib/investments'
+import { isNeutralCategory, summarize } from '../lib/investments'
 import { topMerchants } from '../lib/merchants'
+import { debtAdvice, debtSummary } from '../lib/debts'
 import { axis } from '../lib/format'
 import AdviceList from '../components/Advice'
 
 const PIE = ['#0f172a', '#0f766e', '#14b8a6', '#64748b', '#94a3b8', '#5eead4', '#334155', '#cbd5e1']
 
 export default function Dashboard() {
-  const { profile, accounts, transactions, categories, goals, investments, movements, scope } = useStore()
+  const { profile, accounts, transactions, categories, goals, investments, movements, cards, debts, scope } = useStore()
 
   const [period, setPeriod] = useState<'mes' | '3m'>('3m')
   const data = useMemo(() => {
-    const exclude = new Set(categories.filter((c) => isInvestmentCategory(c.name)).map((c) => c.id))
+    const exclude = new Set(categories.filter((c) => isNeutralCategory(c.name)).map((c) => c.id))
     const rows = monthly(transactions, scope, 12, exclude)
     const avg = averages(rows, 3)
     const bal = balances(accounts, transactions, scope)
@@ -25,12 +26,13 @@ export default function Dashboard() {
     const meiRevenueYear = transactions
       .filter((t) => t.scope === 'mei' && t.amount > 0 && t.date.startsWith(year) && !t.is_transfer)
       .reduce((s, t) => s + t.amount, 0)
-    const tips = advice({ scope, balance: bal + inv.liquid, avg, goals, meiRevenueYear, meiLimit: profile?.mei_annual_limit })
+    const debtTips = debtAdvice(debtSummary(debts, cards, scope, avg.entradas), profile?.credit_score ?? null)
+    const tips = [...debtTips.filter((t) => t.level === 'perigo'), ...advice({ scope, balance: bal + inv.liquid, avg, goals, meiRevenueYear, meiLimit: profile?.mei_annual_limit }), ...debtTips.filter((t) => t.level !== 'perigo')]
     const since = new Date()
     if (period === 'mes') since.setDate(1); else since.setMonth(since.getMonth() - 3)
     const places = topMerchants(transactions, scope, since.toISOString().slice(0, 10), exclude, 10)
     return { rows, avg, bal, cur, tips, inv, places, cats: categoryBreakdown(transactions, categories, scope, 3, exclude) }
-  }, [accounts, transactions, categories, goals, investments, movements, scope, profile, period])
+  }, [accounts, transactions, categories, goals, investments, movements, cards, debts, scope, profile, period])
 
   const chart = data.rows.map((r) => ({
     mes: new Date(r.month + '-01T00:00:00').toLocaleDateString('pt-BR', { month: 'short' }),

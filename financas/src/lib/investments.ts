@@ -114,3 +114,6 @@ export function projectPortfolio(rows: InvRow[], months = 12) {
 
 /** Categorias que são só movimentação para investimentos (não contam como gasto ou renda). */
 export const isInvestmentCategory = (name: string) => /^(investimentos|aplica[çc][ãa]o financeira|resgate de investimento)$/i.test(name)
+
+/** Categorias que não são gasto nem renda: investimentos e transferências entre as próprias contas. */
+export const isNeutralCategory = (name: string) => isInvestmentCategory(name) || /^transfer[êe]ncia entre contas$/i.test(name)

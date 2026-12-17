@@ -9,6 +9,7 @@ import ImportPage from './pages/Import'
 import Accounts from './pages/Accounts'
 import Planning from './pages/Planning'
 import Investments from './pages/Investments'
+import Debts from './pages/Debts'
 import Settings from './pages/Settings'
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/importar" element={<ImportPage />} />
         <Route path="/contas" element={<Accounts />} />
         <Route path="/investimentos" element={<Investments />} />
+        <Route path="/dividas" element={<Debts />} />
         <Route path="/planejamento" element={<Planning />} />
         <Route path="/configuracoes" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" />} />

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import type { Account, Category, Goal, Investment, InvestmentMovement, Profile, ScopeFilter, Transaction } from './types'
+import type { Account, Category, CreditCard, Debt, Goal, Investment, InvestmentMovement, Profile, ScopeFilter, Transaction } from './types'
 
 interface Store {
   session: Session | null
@@ -13,6 +13,8 @@ interface Store {
   goals: Goal[]
   investments: Investment[]
   movements: InvestmentMovement[]
+  cards: CreditCard[]
+  debts: Debt[]
   scope: ScopeFilter
   setScope: (s: ScopeFilter) => void
   reload: () => Promise<void>
@@ -43,12 +45,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [goals, setGoals] = useState<Goal[]>([])
   const [investments, setInvestments] = useState<Investment[]>([])
   const [movements, setMovements] = useState<InvestmentMovement[]>([])
+  const [cards, setCards] = useState<CreditCard[]>([])
+  const [debts, setDebts] = useState<Debt[]>([])
   const [scope, setScopeState] = useState<ScopeFilter>('todos')
 
   const reload = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession()
     if (!s.session) return
-    const [p, a, c, t, g, inv, mov] = await Promise.all([
+    const [p, a, c, t, g, inv, mov, cc, db] = await Promise.all([
       supabase.from('profiles').select('*').single(),
       fetchAll<Account>('accounts', 'created_at'),
       fetchAll<Category>('categories', 'name'),
@@ -56,10 +60,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       fetchAll<Goal>('goals', 'target_date'),
       fetchAll<Investment>('investments', 'created_at').catch(() => []),
       fetchAll<InvestmentMovement>('investment_movements', 'date').catch(() => []),
+      fetchAll<CreditCard>('credit_cards', 'created_at').catch(() => []),
+      fetchAll<Debt>('debts', 'created_at').catch(() => []),
     ])
-    const prof = p.data ? { ...(p.data as Profile), cdi_rate: Number(p.data.cdi_rate ?? 14.9), ipca_rate: Number(p.data.ipca_rate ?? 4.5) } : null
+    const prof = p.data ? { ...(p.data as Profile), cdi_rate: Number(p.data.cdi_rate ?? 14.9), ipca_rate: Number(p.data.ipca_rate ?? 4.5), credit_score: p.data.credit_score ?? null, credit_score_date: p.data.credit_score_date ?? null } : null
     setInvestments(inv.map((x) => ({ ...x, rate_value: Number(x.rate_value) })))
     setMovements(mov.map((x) => ({ ...x, amount: Number(x.amount) })))
+    setCards(cc.map((x) => ({ ...x, credit_limit: Number(x.credit_limit), open_amount: Number(x.open_amount), closed_amount: Number(x.closed_amount), future_installments: Number(x.future_installments) })))
+    setDebts(db.map((x) => ({ ...x, original_amount: Number(x.original_amount), balance: Number(x.balance), installment: Number(x.installment), monthly_rate: Number(x.monthly_rate) })))
     setProfile(prof)
     setAccounts(a.map((x) => ({ ...x, initial_balance: Number(x.initial_balance) })))
     setCategories(c)
@@ -77,7 +85,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s)
       if (s) reload()
-      else { setProfile(null); setAccounts([]); setTransactions([]); setGoals([]); setCategories([]); setInvestments([]); setMovements([]) }
+      else { setProfile(null); setAccounts([]); setTransactions([]); setGoals([]); setCategories([]); setInvestments([]); setMovements([]); setCards([]); setDebts([]) }
     })
     return () => sub.subscription.unsubscribe()
   }, [reload])
@@ -88,7 +96,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Ctx.Provider value={{ session, loading, profile, accounts, categories, transactions, goals, investments, movements, scope, setScope, reload }}>
+    <Ctx.Provider value={{ session, loading, profile, accounts, categories, transactions, goals, investments, movements, cards, debts, scope, setScope, reload }}>
       {children}
     </Ctx.Provider>
   )

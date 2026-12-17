@@ -4,7 +4,7 @@ import { useStore } from '../lib/store'
 import { advice, averages, balances, monthly, projection } from '../lib/finance'
 import { brl } from '../lib/types'
 import { axis } from '../lib/format'
-import { isInvestmentCategory, summarize } from '../lib/investments'
+import { isNeutralCategory, summarize } from '../lib/investments'
 import AdviceList from '../components/Advice'
 import Goals, { calcGoal } from '../components/Goals'
 
@@ -14,7 +14,7 @@ export default function Planning() {
   const [cut, setCut] = useState('0')
 
   const base = useMemo(() => {
-    const exclude = new Set(categories.filter((c) => isInvestmentCategory(c.name)).map((c) => c.id))
+    const exclude = new Set(categories.filter((c) => isNeutralCategory(c.name)).map((c) => c.id))
     const avg = averages(monthly(transactions, scope, 12, exclude), 3)
     const inv = summarize(investments, movements, { cdi_rate: profile?.cdi_rate ?? 14.9, ipca_rate: profile?.ipca_rate ?? 4.5 }, scope)
     return { avg, rows: inv.rows, bal: balances(accounts, transactions, scope) + inv.liquid }

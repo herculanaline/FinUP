@@ -82,7 +82,7 @@ export default function ImportPage() {
     if (!acc || !profile || !chosen.length) return
     setBusy(true); setMsg(null)
     const payload = chosen.map((r) => {
-      const category_id = autoCategorize(r.description, r.amount, acc.scope, categories)
+      const category_id = autoCategorize(r.description, r.amount, acc.scope, categories, profile.full_name)
       const catName = categories.find((c) => c.id === category_id)?.name ?? ''
       return {
         user_id: profile.id, account_id: acc.id, scope: acc.scope, date: r.date,

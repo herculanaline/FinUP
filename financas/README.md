@@ -21,6 +21,11 @@ Aplicação web (React + Supabase) para controlar entradas e saídas, importar e
 - Transferências para cofrinhos (categoria Investimentos/Resgate de investimento) não contam como gasto nem como renda.
 - **Projeto criado antes desta versão:** rode `supabase/atualizacao.sql` no SQL Editor (pode rodar mais de uma vez).
 
+## Dívidas e cartões
+- Cartões: limite, dias de fechamento/vencimento, fatura aberta, fatura fechada e parcelas futuras, com uso do limite.
+- Empréstimos, financiamentos, acordos e dívidas negativadas: saldo devedor, parcelas, juros e previsão de quitação.
+- Comprometimento da renda, score informado manualmente e plano de quitação (maior juros ou menor dívida primeiro) com simulação de valor extra.
+
 ## Instalação
 
 ### 1. Supabase

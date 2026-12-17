@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, ArrowLeftRight, Upload, Landmark, Target, Settings, LogOut, PiggyBank } from 'lucide-react'
+import { LayoutDashboard, ArrowLeftRight, Upload, Landmark, Target, Settings, LogOut, PiggyBank, CreditCard } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
 import { scopeLabel, type ScopeFilter } from '../lib/types'
@@ -12,6 +12,7 @@ const links = [
   { to: '/importar', label: 'Importar extrato', icon: Upload },
   { to: '/contas', label: 'Contas', icon: Landmark },
   { to: '/investimentos', label: 'Investimentos', icon: PiggyBank },
+  { to: '/dividas', label: 'Dívidas e cartões', icon: CreditCard },
   { to: '/planejamento', label: 'Planejamento', icon: Target },
   { to: '/configuracoes', label: 'Configurações', icon: Settings },
 ]

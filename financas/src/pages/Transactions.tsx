@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
-import { autoCategorize, inScope } from '../lib/finance'
+import { autoCategorize, inScope, isOwnTransfer } from '../lib/finance'
+import { isBalanceLine } from '../lib/importers'
 import { brl, scopeLabel, type Scope } from '../lib/types'
 
 export default function Transactions() {
@@ -25,11 +26,20 @@ export default function Transactions() {
   }
 
   async function recategorize() {
+    // 1) linhas de saldo importadas por engano
+    const balanceRows = transactions.filter((t) => isBalanceLine(t.description))
+    let removed = 0
+    if (balanceRows.length && confirm(`Encontrei ${balanceRows.length} linha(s) de "saldo" importadas como lançamento. Excluir?`)) {
+      const ids = balanceRows.map((t) => t.id)
+      for (let i = 0; i < ids.length; i += 200) await supabase.from('transactions').delete().in('id', ids.slice(i, i + 200))
+      removed = ids.length
+    }
+    const removedIds = new Set(removed ? balanceRows.map((t) => t.id) : [])
     const generic = new Set(categories.filter((c) => /^outra/i.test(c.name)).map((c) => c.id))
-    const targets = transactions.filter((t) => !t.category_id || generic.has(t.category_id))
+    const targets = transactions.filter((t) => !removedIds.has(t.id) && (!t.category_id || generic.has(t.category_id) || isOwnTransfer(t.description, profile?.full_name)))
     const byCat = new Map<string, string[]>()
     for (const t of targets) {
-      const c = autoCategorize(t.description, t.amount, t.scope, categories)
+      const c = autoCategorize(t.description, t.amount, t.scope, categories, profile?.full_name)
       if (c && c !== t.category_id && !generic.has(c)) byCat.set(c, [...(byCat.get(c) ?? []), t.id])
     }
     let n = 0
@@ -39,7 +49,7 @@ export default function Transactions() {
       }
       n += ids.length
     }
-    alert(n ? `${n} lançamentos recategorizados.` : 'Nenhum lançamento sem categoria específica foi reconhecido.')
+    alert([removed ? `${removed} linha(s) de saldo excluída(s).` : '', n ? `${n} lançamento(s) recategorizado(s).` : 'Nenhum lançamento novo foi reconhecido.'].filter(Boolean).join(' '))
     reload()
   }
 

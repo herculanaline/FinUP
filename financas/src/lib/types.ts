@@ -11,6 +11,8 @@ export interface Profile {
   onboarded: boolean
   cdi_rate: number
   ipca_rate: number
+  credit_score: number | null
+  credit_score_date: string | null
 }
 
 export interface Account {
@@ -89,4 +91,37 @@ export interface InvestmentMovement {
   amount: number
   note: string | null
   transaction_id: string | null
+}
+
+export interface CreditCard {
+  id: string
+  scope: Scope
+  name: string
+  bank: string | null
+  credit_limit: number
+  closing_day: number | null
+  due_day: number | null
+  open_amount: number
+  closed_amount: number
+  future_installments: number
+}
+
+export type DebtType = 'emprestimo' | 'consignado' | 'financiamento_veiculo' | 'financiamento_imovel' | 'cheque_especial'
+  | 'rotativo' | 'parcelamento_fatura' | 'acordo' | 'negativada' | 'impostos' | 'outro'
+
+export interface Debt {
+  id: string
+  scope: Scope
+  name: string
+  creditor: string | null
+  type: DebtType
+  original_amount: number
+  balance: number
+  installment: number
+  installments_total: number
+  installments_paid: number
+  monthly_rate: number
+  due_day: number | null
+  negative: boolean
+  notes: string | null
 }
