@@ -4,7 +4,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 export class PdfPasswordError extends Error {}
 
 /** Extrai o texto do PDF agrupado por linha visual. */
-export async function pdfLines(file: File, password?: string): Promise<string[]> {
+export async function pdfLines(file: File, password?: string, onProgress?: (msg: string) => void): Promise<string[]> {
   const pdfjs = await import('pdfjs-dist')
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
   let doc
@@ -28,6 +28,31 @@ export async function pdfLines(file: File, password?: string): Promise<string[]>
     }
     rows.sort((a, b) => b.y - a.y)
     for (const r of rows) lines.push(r.items.sort((a, b) => a.x - b.x).map((i) => i.s).join(' ').replace(/\s+/g, ' ').trim())
+  }
+  // PDF sem texto (extrato salvo como imagem, comum na Caixa): reconhece o texto por OCR
+  if (lines.join('').replace(/\s/g, '').length < 40) return ocrPages(doc, onProgress)
+  return lines
+}
+
+async function ocrPages(doc: { numPages: number; getPage: (n: number) => Promise<any> }, onProgress?: (msg: string) => void) {
+  const { createWorker } = await import('tesseract.js')
+  onProgress?.('Este PDF é uma imagem. Reconhecendo o texto (pode levar alguns segundos)…')
+  const worker = await createWorker('por')
+  const lines: string[] = []
+  try {
+    for (let p = 1; p <= doc.numPages; p++) {
+      onProgress?.(`Reconhecendo o texto da página ${p} de ${doc.numPages}…`)
+      const page = await doc.getPage(p)
+      const viewport = page.getViewport({ scale: 300 / 72 })
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.ceil(viewport.width)
+      canvas.height = Math.ceil(viewport.height)
+      await page.render({ canvasContext: canvas.getContext('2d')!, viewport }).promise
+      const { data } = await worker.recognize(canvas)
+      lines.push(...data.text.split('\n').map((l: string) => l.replace(/\s+/g, ' ').trim()).filter(Boolean))
+    }
+  } finally {
+    await worker.terminate()
   }
   return lines
 }

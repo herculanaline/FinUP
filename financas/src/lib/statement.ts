@@ -2,7 +2,28 @@
 import type { ParsedTx } from './importers'
 
 const MONTHS: Record<string, string> = { JAN: '01', FEV: '02', MAR: '03', ABR: '04', MAI: '05', JUN: '06', JUL: '07', AGO: '08', SET: '09', OUT: '10', NOV: '11', DEZ: '12' }
-const MONEY = /(?:(-|−)\s?)?(?:R\$\s?)?(-|−)?(\d{1,3}(?:\.\d{3})*,\d{2})(\s?[DC](?![a-z]))?/i
+// valor: 1.234,56 | 31,93 | e, quando o OCR perde a vírgula, 3748 D (centavos implícitos)
+const MONEY = /(?:(-|−)\s?)?(?:R\$\s?)?(-|−)?(\d{1,3}(?:\.\d{3})*,\d{2,3}|\d+,\d{2,3}|\d{3,7}(?=\s?[DC]\b))(\s?[DC](?![a-zà-ú]))?/i
+function toNumber(raw: string) {
+  if (raw.includes(',')) {
+    const [int, dec] = raw.split(',')
+    return Number(int.replace(/\./g, '') + '.' + dec.slice(0, 2))
+  }
+  const d = raw.replace(/\D/g, '')
+  return Number(d.slice(0, -2) + '.' + d.slice(-2))
+}
+function cleanDesc(s: string) {
+  return s
+    .replace(/\b\d{1,2}:\d{2}(:\d{2})?\b/g, ' ')      // horários
+    .replace(/\S*\*{2,}\S*/g, ' ')                     // CPF/CNPJ mascarado
+    .replace(/\b\d{3}\.\d{3}\S*/g, ' ')
+    .replace(/\b\d{5,}\b/g, ' ')                       // nº de documento
+    .replace(/R\$/g, ' ')
+    .replace(/[—–]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\-•·]+|[\s\-•·]+$/g, '')
+    .trim()
+}
 const NEG = /(compra|pagamento|pago|enviad|envio|d[ée]bito|saque|tarifa|taxa|iof|boleto|aplica|guardado|fatura|transfer[êe]ncia enviada|pix enviado)/i
 const POS = /(recebid|recebimento|cr[ée]dito|dep[óo]sito|estorno|reembolso|resgat|rendimento|sal[áa]rio)/i
 const SKIP = /(saldo|total de|limite|fatura atual|valor total|per[íi]odo|p[áa]gina \d)/i
@@ -31,9 +52,9 @@ export function parseStatementLines(lines: string[]): ParsedTx[] {
     if (SKIP.test(raw)) continue
     const money = line.match(MONEY)
     if (!money || !current) continue
-    const value = Number(money[3].replace(/\./g, '').replace(',', '.'))
+    const value = toNumber(money[3])
     if (!value) continue
-    const desc = line.replace(new RegExp(MONEY.source, 'gi'), ' ').replace(/R\$/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–•·]+|[\s\-–•·]+$/g, '').trim()
+    const desc = cleanDesc(line.replace(new RegExp(MONEY.source, 'gi'), ' '))
     if (desc.length < 3) continue
     let sign: 1 | -1
     if (money[1] || money[2] || /D/i.test(money[4] ?? '')) sign = -1

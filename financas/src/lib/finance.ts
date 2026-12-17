@@ -13,12 +13,15 @@ export function autoCategorize(desc: string, amount: number, scope: Scope, cats:
   return fallback?.id ?? null
 }
 
+/** Saldo atual: saldo informado na data de referência + lançamentos posteriores a ela. */
+export function accountBalance(a: Account, txs: Transaction[]) {
+  return Number(a.initial_balance) + txs
+    .filter((t) => t.account_id === a.id && (!a.balance_date || t.date > a.balance_date))
+    .reduce((s, t) => s + Number(t.amount), 0)
+}
+
 export function balances(accounts: Account[], txs: Transaction[], f: ScopeFilter) {
-  const acc = accounts.filter((a) => inScope(a.scope, f))
-  const ids = new Set(acc.map((a) => a.id))
-  const initial = acc.reduce((s, a) => s + Number(a.initial_balance), 0)
-  const moved = txs.filter((t) => ids.has(t.account_id)).reduce((s, t) => s + Number(t.amount), 0)
-  return initial + moved
+  return accounts.filter((a) => inScope(a.scope, f)).reduce((s, a) => s + accountBalance(a, txs), 0)
 }
 
 export interface MonthRow { month: string; entradas: number; saidas: number; saldo: number }

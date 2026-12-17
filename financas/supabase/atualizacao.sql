@@ -56,6 +56,10 @@ alter table public.goals add column if not exists monthly_plan numeric(14,2);
 alter table public.investment_movements add column if not exists transaction_id uuid references public.transactions(id) on delete set null;
 create unique index if not exists inv_mov_transaction on public.investment_movements(transaction_id) where transaction_id is not null;
 
+-- ---------- Saldo das contas com data de referência ----------
+-- O saldo informado vale no fim desta data; só lançamentos depois dela alteram o saldo.
+alter table public.accounts add column if not exists balance_date date;
+
 -- Categorias novas/atualizadas para quem já tem conta
 update public.categories
    set keywords = array(select distinct unnest(keywords || array['cofrinho','caixinha','porquinho','rdb','guardado','dinheiro guardado','guardar']))

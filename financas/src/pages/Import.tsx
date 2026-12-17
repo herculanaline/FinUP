@@ -30,11 +30,11 @@ export default function ImportPage() {
     try {
       const { pdfLines, PdfPasswordError } = await import('../lib/pdf')
       try {
-        const lines = await pdfLines(file, pass)
+        const lines = await pdfLines(file, pass, (m) => setMsg({ ok: true, text: m }))
         const r = parseStatementLines(lines)
         setNeedPassword(false)
-        if (!r.length) throw new Error('Não encontrei lançamentos neste PDF. Se for uma imagem escaneada, ele não tem texto para ler; tente exportar em OFX ou CSV.')
-        setRows(withInclude(r)); setFormat('pdf')
+        if (!r.length) throw new Error('Não encontrei lançamentos neste PDF. Confira se é um extrato com data e valor em cada linha, ou tente exportar em OFX ou CSV.')
+        setRows(withInclude(r)); setFormat('pdf'); setMsg(null)
       } catch (e) {
         if (e instanceof PdfPasswordError) { setNeedPassword(true); setMsg({ ok: false, text: e.message }) }
         else throw e
@@ -155,7 +155,7 @@ export default function ImportPage() {
           </div>
           {editable && (
             <p className="text-xs text-slate-500">
-              Em PDF a leitura é aproximada: confira cada linha. Desmarque o que não é lançamento, corrija a descrição e use ⇅ para trocar entrada e saída.
+              Em PDF a leitura é aproximada: confira cada linha. Desmarque o que não é lançamento, corrija descrição ou valor e use ⇅ para trocar entrada e saída. Em PDF que é imagem, confira os valores com atenção.
             </p>
           )}
           <div className="max-h-[32rem] overflow-auto text-sm">
@@ -172,7 +172,15 @@ export default function ImportPage() {
                         ? <input className="input py-1" value={r.description} onChange={(e) => update(r.external_id, { description: e.target.value })} />
                         : r.description}
                     </td>
-                    <td className={`py-1.5 pr-2 text-right whitespace-nowrap num ${r.amount < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{brl(r.amount)}</td>
+                    <td className={`py-1.5 pr-2 text-right whitespace-nowrap num ${r.amount < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                      {editable ? (
+                        <span className="inline-flex items-center gap-1">
+                          <span>{r.amount < 0 ? '-' : '+'}</span>
+                          <input className="input py-1 w-24 text-right" inputMode="decimal" defaultValue={Math.abs(r.amount).toFixed(2).replace('.', ',')}
+                            onBlur={(e) => { const v = Number(e.target.value.replace(/\./g, '').replace(',', '.')); if (v) update(r.external_id, { amount: Math.sign(r.amount || -1) * Math.abs(v) }) }} />
+                        </span>
+                      ) : brl(r.amount)}
+                    </td>
                     <td className="py-1.5 w-8">
                       <button type="button" title="Trocar entrada/saída" aria-label="Trocar entrada/saída" onClick={() => update(r.external_id, { amount: -r.amount })}
                         className="h-7 w-7 grid place-items-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-800">

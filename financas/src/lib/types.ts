@@ -19,6 +19,7 @@ export interface Account {
   bank: string | null
   scope: Scope
   initial_balance: number
+  balance_date: string | null
 }
 
 export interface Category {

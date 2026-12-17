@@ -9,7 +9,7 @@ export function merchantName(desc: string): string {
   let name = parts[0] ?? desc
   if (parts.length > 1 && (GENERIC.test(parts[0]) || parts[0].length < 4)) name = parts[1]
   name = name
-    .replace(/^(compra no d[ée]bito|compra no cr[ée]dito|pix enviado|transfer[êe]ncia enviada pelo pix|pagamento de boleto efetuado|pagamento efetuado|d[ée]bito autom[áa]tico)\s*[:\-]?\s*/i, '')
+    .replace(/^(compra (no |com )?(cart[ãa]o )?(de )?(d[ée]bito|cr[ée]dito)|cr[ée]dito|d[ée]bito|pix enviado|transfer[êe]ncia enviada pelo pix|pagamento de boleto efetuado|pagamento efetuado|d[ée]bito autom[áa]tico)\s*[:\-]?\s*/i, '')
     .replace(/[*#]+/g, ' ')
     .replace(/\b\d{2}\/\d{2}(\/\d{2,4})?\b/g, ' ')
     .replace(/\b[\d.\-/•]{5,}\b/g, ' ')

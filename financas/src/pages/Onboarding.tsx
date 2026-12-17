@@ -49,6 +49,7 @@ export default function Onboarding() {
         bank: r.bank.trim(),
         scope: r.scope,
         initial_balance: toNum(r.balance),
+        balance_date: new Date().toISOString().slice(0, 10),
       })))
       if (a.error) throw a.error
       const p = await supabase.from('profiles').update({ mode, cnpj: cnpj || null, onboarded: true }).eq('id', profile.id)
@@ -115,7 +116,7 @@ export default function Onboarding() {
         {err && <p className="text-sm text-rose-600">{err}</p>}
         <button className="btn-primary w-full" onClick={finish} disabled={busy}>{busy ? 'Salvando…' : 'Começar'}</button>
         <p className="text-xs text-slate-500">
-          Dica: informe o saldo de cada banco no dia anterior ao primeiro extrato que você vai importar.
+          Informe o saldo de hoje de cada banco. Extratos importados depois servem de histórico e só os lançamentos a partir de amanhã alteram o saldo.
           Depois é possível adicionar ou remover bancos em "Contas".
         </p>
       </div>
