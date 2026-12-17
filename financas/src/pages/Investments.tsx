@@ -1,10 +1,10 @@
 import { Fragment, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Plus, ArrowDownToLine, ArrowUpFromLine, RefreshCw, History, Trash2, X } from 'lucide-react'
+import { Plus, ArrowDownToLine, ArrowUpFromLine, RefreshCw, History, Trash2, X, Link2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
-import { averages, balances, monthly } from '../lib/finance'
+import { averages, balances, inScope, monthly } from '../lib/finance'
 import { evolution, invTypes, isInvestmentCategory, projectPortfolio, rateLabel, summarize, typeInfo, type InvRow } from '../lib/investments'
 import { axis } from '../lib/format'
 import { brl, scopeLabel, type InvType, type RateKind, type Scope } from '../lib/types'
@@ -22,6 +22,7 @@ export default function Investments() {
   const [action, setAction] = useState<Action>(null)
   const [form, setForm] = useState({ date: today(), value: '' })
   const [err, setErr] = useState('')
+  const [links, setLinks] = useState<Record<string, string>>({})
 
   const rates = { cdi_rate: profile?.cdi_rate ?? 14.9, ipca_rate: profile?.ipca_rate ?? 4.5 }
   const data = useMemo(() => {
@@ -38,6 +39,26 @@ export default function Investments() {
     const inst = [...byInst.entries()].map(([name, v]) => ({ name, v })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v)
     return { ...sum, reserve, reserveMonths, covered, proj12: proj[11] ?? sum.total, inst, evo: evolution(investments, movements, scope, 12), hasHistory: avg.base > 0 }
   }, [investments, movements, scope, accounts, transactions, categories, rates.cdi_rate, rates.ipca_rate])
+
+  const unlinked = useMemo(() => {
+    const ids = new Set(categories.filter((c) => isInvestmentCategory(c.name)).map((c) => c.id))
+    const used = new Set(movements.map((m) => m.transaction_id).filter(Boolean))
+    return transactions
+      .filter((t) => inScope(t.scope, scope) && t.category_id && ids.has(t.category_id) && !used.has(t.id))
+      .sort((a, b) => b.date.localeCompare(a.date))
+  }, [transactions, categories, movements, scope])
+
+  async function linkTx(txId: string) {
+    const t = transactions.find((x) => x.id === txId)
+    const invId = links[txId]
+    if (!profile || !t || !invId) return
+    const { error } = await supabase.from('investment_movements').insert({
+      user_id: profile.id, investment_id: invId, date: t.date, transaction_id: t.id,
+      kind: t.amount < 0 ? 'aporte' : 'resgate', amount: Math.abs(t.amount), note: t.description.slice(0, 80),
+    })
+    if (error) return alert(error.message.includes('transaction_id') ? 'Rode o arquivo atualizacao.sql no Supabase primeiro.' : error.message)
+    reload()
+  }
 
   function open(id: string, kind: NonNullable<Action>['kind']) {
     setErr('')
@@ -240,6 +261,42 @@ export default function Investments() {
             </table>
           </div>
         </>
+      )}
+
+      {unlinked.length > 0 && investments.length > 0 && (
+        <div className="card space-y-3">
+          <div>
+            <h2 className="card-title">Movimentações de cofrinho no extrato</h2>
+            <p className="text-sm text-slate-500 mt-1">
+              Estes lançamentos do extrato parecem dinheiro guardado ou resgatado. Vincule cada um à aplicação certa para o saldo dela se atualizar sozinho.
+              Vincule só os que aconteceram depois da data do saldo inicial que você informou, para não contar duas vezes.
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <tbody>
+                {unlinked.slice(0, 30).map((t) => (
+                  <tr key={t.id} className="border-t border-slate-100">
+                    <td className="py-2 pr-3 whitespace-nowrap">{t.date.split('-').reverse().join('/')}</td>
+                    <td className="py-2 pr-3">{t.description}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap text-slate-500">{t.amount < 0 ? 'Guardado' : 'Resgatado'}</td>
+                    <td className={`py-2 pr-3 text-right num whitespace-nowrap ${t.amount < 0 ? 'text-slate-900' : 'text-emerald-700'}`}>{brl(Math.abs(t.amount))}</td>
+                    <td className="py-2 pr-2 min-w-48">
+                      <select className="input py-1" value={links[t.id] ?? ''} onChange={(e) => setLinks({ ...links, [t.id]: e.target.value })}>
+                        <option value="">Escolher aplicação…</option>
+                        {data.rows.filter((r) => r.inv.scope === t.scope).map((r) => <option key={r.inv.id} value={r.inv.id}>{r.inv.name}{r.inv.institution ? ` · ${r.inv.institution}` : ''}</option>)}
+                      </select>
+                    </td>
+                    <td className="py-2 text-right">
+                      <button className="btn-ghost py-1" disabled={!links[t.id]} onClick={() => linkTx(t.id)}><Link2 size={14} /> Vincular</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {unlinked.length > 30 && <p className="text-xs text-slate-500 mt-2">Mostrando 30 de {unlinked.length}.</p>}
+          </div>
+        </div>
       )}
 
       <p className="text-xs text-slate-500">

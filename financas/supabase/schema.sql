@@ -121,13 +121,13 @@ begin
     (new.id, 'Lazer',          'saida',   'pessoal', array['netflix','spotify','cinema','steam','prime video','disney']),
     (new.id, 'Educação',       'saida',   'pessoal', array['escola','faculdade','curso','udemy','alura']),
     (new.id, 'Dívidas/Cartão', 'saida',   'pessoal', array['fatura','cartao','cartão','emprestimo','empréstimo','financiamento']),
-    (new.id, 'Investimentos',  'saida',   'pessoal', array['aplicacao','aplicação','tesouro','cdb','corretora','cofrinho','caixinha','porquinho','rdb','guardado']),
-    (new.id, 'Resgate de investimento','entrada','pessoal', array['resgate','resg ']),
+    (new.id, 'Investimentos',  'saida',   'pessoal', array['aplicacao','aplicação','tesouro','cdb','corretora','cofrinho','caixinha','porquinho','rdb','guardado','dinheiro guardado','guardar']),
+    (new.id, 'Resgate de investimento','entrada','pessoal', array['resgate','resgatado','dinheiro resgatado','resg ']),
     (new.id, 'Outras saídas',  'saida',   'pessoal', array[]::text[]),
     -- MEI
     (new.id, 'Vendas/Serviços','entrada', 'mei', array['pix recebido','venda','nf','recebimento','maquininha','stone','cielo','pagseguro','mercado pago']),
     (new.id, 'Outras receitas','entrada', 'mei', array[]::text[]),
-    (new.id, 'Resgate de investimento','entrada','mei', array['resgate','resg ']),
+    (new.id, 'Resgate de investimento','entrada','mei', array['resgate','resgatado','dinheiro resgatado','resg ']),
     (new.id, 'Aplicação financeira','saida','mei', array['aplicacao','aplicação','cdb','cofrinho','caixinha','rdb','tesouro']),
     (new.id, 'DAS MEI',        'saida',   'mei', array['das','simples nacional','pgmei']),
     (new.id, 'Fornecedores',   'saida',   'mei', array['fornecedor','material','estoque']),
@@ -191,3 +191,10 @@ create policy "own investment movements" on public.investment_movements
     and exists (select 1 from public.investments i where i.id = investment_id and i.user_id = auth.uid())
   );
 
+
+-- ---------- Metas detalhadas e vínculo extrato ↔ aplicação ----------
+alter table public.goals add column if not exists category text not null default 'outro';
+alter table public.goals add column if not exists investment_id uuid references public.investments(id) on delete set null;
+alter table public.goals add column if not exists monthly_plan numeric(14,2);
+alter table public.investment_movements add column if not exists transaction_id uuid references public.transactions(id) on delete set null;
+create unique index if not exists inv_mov_transaction on public.investment_movements(transaction_id) where transaction_id is not null;

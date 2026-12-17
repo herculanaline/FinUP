@@ -7,7 +7,7 @@ Aplicação web (React + Supabase) para controlar entradas e saídas, importar e
 - **Login e senha** (Supabase Auth): cadastro com confirmação por e-mail, recuperação e troca de senha, e senha forte obrigatória.
 - **Proteção dos dados:** Row Level Security no banco, ou seja, cada usuário só lê e grava os próprios dados, mesmo que alguém tente acessar a API diretamente.
 - **Modo de uso:** Pessoal, MEI ou **Ambos integrados**, com uma chave para alternar entre Pessoal, MEI e a visão consolidada.
-- **Importação de extratos OFX e CSV:** detecta o formato brasileiro (`1.234,56`, `31/12/2026`) e a codificação usada pelos bancos. Reimportar o mesmo arquivo não duplica lançamentos.
+- **Importação de extratos OFX, CSV e PDF** (PDF com revisão linha a linha e suporte a senha): detecta o formato brasileiro (`1.234,56`, `31/12/2026`) e a codificação usada pelos bancos. Reimportar o mesmo arquivo não duplica lançamentos.
 - **Categorização automática** por palavras-chave (iFood → Alimentação, DAS → Impostos MEI etc.), com ajuste manual.
 - **Pró-labore e retirada** são marcados como transferência e não contam duas vezes na visão integrada.
 - **Painel:** saldo, entradas e saídas do mês, gráfico de 12 meses e gastos por categoria.
@@ -19,7 +19,7 @@ Aplicação web (React + Supabase) para controlar entradas e saídas, importar e
 - Registre aportes e resgates; use **Atualizar saldo** com o valor que o banco mostra: a diferença vira rendimento.
 - O app mostra rendimento acumulado, estimativa mensal bruta e líquida (IR regressivo), evolução, distribuição por instituição e quanto da reserva de emergência está coberto.
 - Transferências para cofrinhos (categoria Investimentos/Resgate de investimento) não contam como gasto nem como renda.
-- **Projeto criado antes desta versão:** rode `supabase/002_investimentos.sql` uma vez no SQL Editor.
+- **Projeto criado antes desta versão:** rode `supabase/atualizacao.sql` no SQL Editor (pode rodar mais de uma vez).
 
 ## Instalação
 

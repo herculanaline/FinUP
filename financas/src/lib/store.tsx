@@ -64,7 +64,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setAccounts(a.map((x) => ({ ...x, initial_balance: Number(x.initial_balance) })))
     setCategories(c)
     setTransactions(t.map((x) => ({ ...x, amount: Number(x.amount) })))
-    setGoals(g.map((x) => ({ ...x, target_amount: Number(x.target_amount), saved_amount: Number(x.saved_amount) })))
+    setGoals(g.map((x) => ({ ...x, category: x.category ?? 'outro', investment_id: x.investment_id ?? null, monthly_plan: x.monthly_plan == null ? null : Number(x.monthly_plan), target_amount: Number(x.target_amount), saved_amount: Number(x.saved_amount) })))
     if (prof && prof.mode !== 'ambos') setScopeState(prof.mode)
   }, [])
 

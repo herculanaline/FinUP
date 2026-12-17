@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useStore } from '../lib/store'
 import { advice, averages, balances, categoryBreakdown, monthly } from '../lib/finance'
 import { brl } from '../lib/types'
 import { isInvestmentCategory, summarize } from '../lib/investments'
+import { topMerchants } from '../lib/merchants'
 import { axis } from '../lib/format'
 import AdviceList from '../components/Advice'
 
@@ -12,6 +13,7 @@ const PIE = ['#0f172a', '#0f766e', '#14b8a6', '#64748b', '#94a3b8', '#5eead4', '
 export default function Dashboard() {
   const { profile, accounts, transactions, categories, goals, investments, movements, scope } = useStore()
 
+  const [period, setPeriod] = useState<'mes' | '3m'>('3m')
   const data = useMemo(() => {
     const exclude = new Set(categories.filter((c) => isInvestmentCategory(c.name)).map((c) => c.id))
     const rows = monthly(transactions, scope, 12, exclude)
@@ -24,8 +26,11 @@ export default function Dashboard() {
       .filter((t) => t.scope === 'mei' && t.amount > 0 && t.date.startsWith(year) && !t.is_transfer)
       .reduce((s, t) => s + t.amount, 0)
     const tips = advice({ scope, balance: bal + inv.liquid, avg, goals, meiRevenueYear, meiLimit: profile?.mei_annual_limit })
-    return { rows, avg, bal, cur, tips, inv, cats: categoryBreakdown(transactions, categories, scope, 3, exclude) }
-  }, [accounts, transactions, categories, goals, investments, movements, scope, profile])
+    const since = new Date()
+    if (period === 'mes') since.setDate(1); else since.setMonth(since.getMonth() - 3)
+    const places = topMerchants(transactions, scope, since.toISOString().slice(0, 10), exclude, 10)
+    return { rows, avg, bal, cur, tips, inv, places, cats: categoryBreakdown(transactions, categories, scope, 3, exclude) }
+  }, [accounts, transactions, categories, goals, investments, movements, scope, profile, period])
 
   const chart = data.rows.map((r) => ({
     mes: new Date(r.month + '-01T00:00:00').toLocaleDateString('pt-BR', { month: 'short' }),
@@ -81,6 +86,37 @@ export default function Dashboard() {
             </>
           )}
         </div>
+      </div>
+
+      <div className="card">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="card-title">Onde você mais gastou</h2>
+          <div className="inline-flex rounded-md border border-slate-200 p-0.5">
+            {([['mes', 'Este mês'], ['3m', 'Últimos 3 meses']] as const).map(([v, l]) => (
+              <button key={v} onClick={() => setPeriod(v)}
+                className={`px-3 py-1 text-xs font-medium rounded ${period === v ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'}`}>{l}</button>
+            ))}
+          </div>
+        </div>
+        {data.places.length === 0 ? <p className="text-sm text-slate-500">Sem gastos no período.</p> : (
+          <ol className="grid md:grid-cols-2 gap-x-10 gap-y-3">
+            {data.places.map((p, i) => (
+              <li key={p.name} className="flex items-center gap-3">
+                <span className="w-5 text-xs text-slate-400 num">{i + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex justify-between gap-3 text-sm">
+                    <span className="truncate text-slate-800">{p.name}</span>
+                    <span className="num text-slate-900 whitespace-nowrap">{brl(p.total)}</span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <div className="h-1 flex-1 bg-slate-100 rounded-full"><div className="h-1 bg-slate-800 rounded-full" style={{ width: `${(p.total / data.places[0].total) * 100}%` }} /></div>
+                    <span className="text-xs text-slate-500 whitespace-nowrap">{p.count} {p.count === 1 ? 'vez' : 'vezes'}</span>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
 
       <div>

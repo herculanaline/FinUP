@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
-import { inScope } from '../lib/finance'
+import { autoCategorize, inScope } from '../lib/finance'
 import { brl, scopeLabel, type Scope } from '../lib/types'
 
 export default function Transactions() {
@@ -21,6 +21,25 @@ export default function Transactions() {
       category_id: category_id || null,
       is_transfer: !!cat && /pr[óo]-?labore|retirada/i.test(cat.name),
     }).eq('id', id)
+    reload()
+  }
+
+  async function recategorize() {
+    const generic = new Set(categories.filter((c) => /^outra/i.test(c.name)).map((c) => c.id))
+    const targets = transactions.filter((t) => !t.category_id || generic.has(t.category_id))
+    const byCat = new Map<string, string[]>()
+    for (const t of targets) {
+      const c = autoCategorize(t.description, t.amount, t.scope, categories)
+      if (c && c !== t.category_id && !generic.has(c)) byCat.set(c, [...(byCat.get(c) ?? []), t.id])
+    }
+    let n = 0
+    for (const [cat, ids] of byCat) {
+      for (let i = 0; i < ids.length; i += 200) {
+        await supabase.from('transactions').update({ category_id: cat }).in('id', ids.slice(i, i + 200))
+      }
+      n += ids.length
+    }
+    alert(n ? `${n} lançamentos recategorizados.` : 'Nenhum lançamento sem categoria específica foi reconhecido.')
     reload()
   }
 
@@ -66,6 +85,9 @@ export default function Transactions() {
       <div className="flex flex-wrap gap-2">
         <input className="input w-auto" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
         <input className="input w-64" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn-ghost ml-auto" onClick={recategorize} title="Aplica as categorias automáticas aos lançamentos que estão em 'Outras' ou sem categoria">
+          Recategorizar automaticamente
+        </button>
       </div>
 
       <div className="card overflow-x-auto">

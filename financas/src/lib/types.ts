@@ -48,6 +48,9 @@ export interface Goal {
   target_amount: number
   saved_amount: number
   target_date: string
+  category: string
+  investment_id: string | null
+  monthly_plan: number | null
 }
 
 export const brl = (v: number) =>
@@ -84,4 +87,5 @@ export interface InvestmentMovement {
   kind: 'aporte' | 'resgate' | 'rendimento'
   amount: number
   note: string | null
+  transaction_id: string | null
 }
