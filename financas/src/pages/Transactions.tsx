@@ -48,7 +48,7 @@ export default function Transactions() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Transações</h1>
+      <h1 className="page-title">Transações</h1>
 
       <div className="card grid md:grid-cols-6 gap-2 items-end">
         <input className="input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
@@ -86,8 +86,8 @@ export default function Transactions() {
                     </select>
                   </td>
                   <td className="whitespace-nowrap">{scopeLabel[t.scope]}</td>
-                  <td className={`text-right whitespace-nowrap ${t.amount < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{brl(t.amount)}</td>
-                  <td className="text-right"><button className="text-xs text-red-600 ml-2" onClick={() => remove(t.id)}>excluir</button></td>
+                  <td className={`text-right whitespace-nowrap ${t.amount < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{brl(t.amount)}</td>
+                  <td className="text-right"><button className="text-xs text-rose-600 ml-2" onClick={() => remove(t.id)}>excluir</button></td>
                 </tr>
               ))}
             </tbody>

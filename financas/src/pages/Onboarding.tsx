@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
+import Logo from '../components/Logo'
 import type { Mode, Scope } from '../lib/types'
 
 const options: { mode: Mode; title: string; text: string }[] = [
@@ -71,19 +72,23 @@ export default function Onboarding() {
               onChange={(e) => update(r.key, { bank: e.target.value })} />
             <input className="input" placeholder="Saldo R$" inputMode="decimal" value={r.balance}
               onChange={(e) => update(r.key, { balance: e.target.value })} />
-            <button type="button" className="text-slate-400 hover:text-red-600 px-2 text-lg" title="Remover"
+            <button type="button" className="text-slate-400 hover:text-rose-600 px-2 text-lg" title="Remover"
               onClick={() => remove(r.key)} disabled={list.length === 1}>×</button>
           </div>
         ))}
-        <button type="button" className="text-sm text-emerald-700" onClick={() => add(scope)}>+ Adicionar outro banco</button>
+        <button type="button" className="text-sm text-emerald-600" onClick={() => add(scope)}>+ Adicionar outro banco</button>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="card w-full max-w-xl space-y-5">
-        <h1 className="text-xl font-bold">Como você quer usar?</h1>
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 gap-6">
+      <Logo />
+      <div className="card w-full max-w-xl space-y-5 p-6 shadow-sm">
+        <div>
+          <h1 className="page-title">Configure sua conta</h1>
+          <p className="text-sm text-slate-500 mt-1">Escolha como vai usar e cadastre seus bancos.</p>
+        </div>
         <div className="grid sm:grid-cols-3 gap-3">
           {options.map((o) => (
             <button key={o.mode} onClick={() => {
@@ -91,7 +96,7 @@ export default function Onboarding() {
               const need: Scope[] = o.mode === 'ambos' ? ['pessoal', 'mei'] : [o.mode]
               setRows((rs) => [...rs, ...need.filter((s) => !rs.some((r) => r.scope === s)).map(newRow)])
             }}
-              className={`text-left rounded-xl border p-4 ${mode === o.mode ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200'}`}>
+              className={`text-left rounded-md border p-4 transition ${mode === o.mode ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200'}`}>
               <div className="font-semibold">{o.title}</div>
               <div className="text-xs text-slate-500 mt-1">{o.text}</div>
             </button>
@@ -107,7 +112,7 @@ export default function Onboarding() {
           </>
         )}
 
-        {err && <p className="text-sm text-red-600">{err}</p>}
+        {err && <p className="text-sm text-rose-600">{err}</p>}
         <button className="btn-primary w-full" onClick={finish} disabled={busy}>{busy ? 'Salvando…' : 'Começar'}</button>
         <p className="text-xs text-slate-500">
           Dica: informe o saldo de cada banco no dia anterior ao primeiro extrato que você vai importar.

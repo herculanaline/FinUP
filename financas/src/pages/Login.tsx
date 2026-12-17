@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import Logo from '../components/Logo'
 
 const strong = (p: string) => p.length >= 8 && /[A-Z]/.test(p) && /[a-z]/.test(p) && /\d/.test(p)
 
@@ -38,10 +39,10 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <form onSubmit={submit} className="card w-full max-w-sm space-y-4">
-        <h1 className="text-xl font-bold">💰 Gestão Financeira</h1>
-        <p className="text-sm text-slate-500">
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 gap-6">
+      <Logo />
+      <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-6 shadow-sm">
+        <p className="text-base font-semibold text-slate-900">
           {mode === 'entrar' ? 'Entre na sua conta' : mode === 'cadastrar' ? 'Crie sua conta' : 'Recuperar senha'}
         </p>
         {mode === 'cadastrar' && (
@@ -55,17 +56,18 @@ export default function Login() {
             <input className="input" type="password" autoComplete={mode === 'entrar' ? 'current-password' : 'new-password'}
               value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
         )}
-        {msg && <p className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</p>}
+        {msg && <p className={`text-sm ${msg.ok ? 'text-emerald-600' : 'text-rose-600'}`}>{msg.text}</p>}
         <button className="btn-primary w-full" disabled={busy}>
           {busy ? 'Aguarde…' : mode === 'entrar' ? 'Entrar' : mode === 'cadastrar' ? 'Cadastrar' : 'Enviar link'}
         </button>
         <div className="flex justify-between text-sm">
-          <button type="button" className="text-emerald-700" onClick={() => setMode(mode === 'cadastrar' ? 'entrar' : 'cadastrar')}>
+          <button type="button" className="text-emerald-600" onClick={() => setMode(mode === 'cadastrar' ? 'entrar' : 'cadastrar')}>
             {mode === 'cadastrar' ? 'Já tenho conta' : 'Criar conta'}
           </button>
           <button type="button" className="text-slate-500" onClick={() => setMode('recuperar')}>Esqueci a senha</button>
         </div>
       </form>
+      <p className="text-xs text-slate-400">Seus dados ficam protegidos e visíveis apenas para você.</p>
     </div>
   )
 }

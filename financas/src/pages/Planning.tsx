@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
 import { advice, averages, balances, goalPlan, inScope, monthly, projection } from '../lib/finance'
 import { brl, scopeLabel, type Scope } from '../lib/types'
+import { axis } from '../lib/format'
 import AdviceList from '../components/Advice'
 
 export default function Planning() {
@@ -48,50 +49,50 @@ export default function Planning() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Planejamento</h1>
+      <h1 className="page-title">Planejamento</h1>
 
       <div className="card space-y-4">
-        <h2 className="font-semibold">Simulador (24 meses)</h2>
+        <h2 className="card-title">Simulador (24 meses)</h2>
         <div className="grid sm:grid-cols-3 gap-3 text-sm">
-          <div><div className="text-slate-500">Sobra média atual</div><div className="text-lg font-bold">{brl(base.avg.sobra)}</div></div>
+          <div><div className="text-slate-500">Sobra média atual</div><div className="num text-lg font-semibold text-slate-900">{brl(base.avg.sobra)}</div></div>
           <div><label className="label">E se eu ganhar a mais por mês (R$)</label>
             <input className="input" value={extra} onChange={(e) => setExtra(e.target.value)} /></div>
           <div><label className="label">E se eu cortar por mês (R$)</label>
             <input className="input" value={cut} onChange={(e) => setCut(e.target.value)} /></div>
         </div>
-        <p className="text-sm">Sobra simulada: <b className={surplus >= 0 ? 'text-emerald-700' : 'text-red-600'}>{brl(surplus)}/mês</b> ·
+        <p className="text-sm">Sobra simulada: <b className={surplus >= 0 ? 'text-emerald-600' : 'text-rose-600'}>{brl(surplus)}/mês</b> ·
           saldo projetado em 12 meses: <b>{brl(proj[11].saldo)}</b> · em 24 meses: <b>{brl(proj[23].saldo)}</b></p>
         <ResponsiveContainer width="100%" height={260}>
           <LineChart data={proj}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="month" fontSize={12} />
-            <YAxis fontSize={12} tickFormatter={(v) => `${Math.round(v / 1000)}k`} />
+            <CartesianGrid stroke="#f1f5f9" vertical={false} />
+            <XAxis dataKey="month" fontSize={12} tickLine={false} axisLine={false} stroke="#94a3b8" />
+            <YAxis fontSize={12} tickFormatter={axis} width={56} tickLine={false} axisLine={false} stroke="#94a3b8" />
             <Tooltip formatter={(v: number) => brl(v)} />
-            <ReferenceLine y={0} stroke="#dc2626" />
-            <Line type="monotone" dataKey="saldo" stroke="#059669" strokeWidth={2} dot={false} />
+            <ReferenceLine y={0} stroke="#e11d48" strokeDasharray="4 4" />
+            <Line type="monotone" dataKey="saldo" stroke="#0f766e" strokeWidth={2} dot={false} />
           </LineChart>
         </ResponsiveContainer>
         <p className="text-xs text-slate-500">Projeção linear pela média dos últimos 3 meses completos. Não considera rendimentos nem gastos sazonais.</p>
       </div>
 
       <div className="card space-y-4">
-        <h2 className="font-semibold">Metas e planos futuros</h2>
+        <h2 className="card-title">Metas e planos futuros</h2>
         {myGoals.length === 0 && <p className="text-sm text-slate-500">Nenhuma meta ainda. Ex.: viagem, carro, reserva, equipamento do MEI.</p>}
         {myGoals.map((goal) => {
           const p = goalPlan(goal, surplus)
           const pct = Math.min(100, (goal.saved_amount / goal.target_amount) * 100)
           return (
-            <div key={goal.id} className="border rounded-xl p-4 space-y-2">
+            <div key={goal.id} className="border border-slate-200 rounded-md p-4 space-y-2">
               <div className="flex justify-between">
                 <div className="font-medium">{goal.name} <span className="text-xs text-slate-500">· {scopeLabel[goal.scope]}</span></div>
-                <button className="text-xs text-red-600" onClick={() => removeGoal(goal.id)}>excluir</button>
+                <button className="text-xs text-rose-600" onClick={() => removeGoal(goal.id)}>excluir</button>
               </div>
-              <div className="h-2 bg-slate-100 rounded-full"><div className="h-2 bg-emerald-600 rounded-full" style={{ width: `${pct}%` }} /></div>
+              <div className="h-1.5 bg-slate-100 rounded-full"><div className="h-1.5 bg-brand-600 rounded-full" style={{ width: `${pct}%` }} /></div>
               <div className="text-sm flex flex-wrap gap-x-4 gap-y-1 items-center">
                 <span>{brl(goal.saved_amount)} de {brl(goal.target_amount)}</span>
                 <span>até {goal.target_date.split('-').reverse().join('/')}</span>
-                <span className={p.viable ? 'text-emerald-700' : 'text-amber-700'}>
-                  {p.missing === 0 ? 'Concluída 🎉' : `${brl(p.perMonth)}/mês · ${p.viable ? 'viável' : 'acima da sobra'}`}
+                <span className={p.viable ? 'text-emerald-600' : 'text-amber-700'}>
+                  {p.missing === 0 ? 'Concluída' : `${brl(p.perMonth)}/mês · ${p.viable ? 'viável' : 'acima da sobra'}`}
                 </span>
                 <input className="input w-36 py-1" defaultValue={goal.saved_amount}
                   onBlur={(e) => e.target.value !== String(goal.saved_amount) && updateSaved(goal.id, e.target.value)} title="Quanto já guardou" />
@@ -114,7 +115,7 @@ export default function Planning() {
       </div>
 
       <div>
-        <h2 className="font-semibold mb-3">Onde investir e o que é possível planejar</h2>
+        <h2 className="card-title mb-3">Onde investir e o que é possível planejar</h2>
         <AdviceList items={tips} />
         <p className="text-xs text-slate-500 mt-3">Sugestões educativas baseadas em regras gerais. Não constituem recomendação de investimento.</p>
       </div>

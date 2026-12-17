@@ -3,9 +3,10 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveCo
 import { useStore } from '../lib/store'
 import { advice, averages, balances, categoryBreakdown, monthly } from '../lib/finance'
 import { brl } from '../lib/types'
+import { axis } from '../lib/format'
 import AdviceList from '../components/Advice'
 
-const PIE = ['#059669', '#0284c7', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#65a30d', '#475569']
+const PIE = ['#0f172a', '#0f766e', '#14b8a6', '#64748b', '#94a3b8', '#5eead4', '#334155', '#cbd5e1']
 
 export default function Dashboard() {
   const { profile, accounts, transactions, categories, goals, scope } = useStore()
@@ -30,7 +31,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Painel</h1>
+      <h1 className="page-title">Painel</h1>
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat label="Saldo atual" value={brl(data.bal)} />
         <Stat label="Entradas no mês" value={brl(data.cur.entradas)} tone="pos" />
@@ -40,21 +41,21 @@ export default function Dashboard() {
 
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="card lg:col-span-2">
-          <h2 className="font-semibold mb-3">Entradas x saídas (12 meses)</h2>
+          <h2 className="card-title mb-3">Entradas x saídas (12 meses)</h2>
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={chart}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="mes" fontSize={12} />
-              <YAxis fontSize={12} tickFormatter={(v) => `${Math.round(v / 1000)}k`} />
-              <Tooltip formatter={(v: number) => brl(v)} />
-              <Legend />
-              <Bar dataKey="Entradas" fill="#059669" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Saídas" fill="#dc2626" radius={[4, 4, 0, 0]} />
+              <CartesianGrid stroke="#f1f5f9" vertical={false} />
+              <XAxis dataKey="mes" fontSize={12} tickLine={false} axisLine={false} stroke="#94a3b8" />
+              <YAxis fontSize={12} tickFormatter={axis} width={56} tickLine={false} axisLine={false} stroke="#94a3b8" />
+              <Tooltip formatter={(v: number) => brl(v)} cursor={{ fill: "#f8fafc" }} contentStyle={{ borderRadius: 6, borderColor: "#e2e8f0", fontSize: 12 }} />
+              <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "#475569" }} />
+              <Bar dataKey="Entradas" fill="#0f766e" radius={[3, 3, 0, 0]} maxBarSize={22} />
+              <Bar dataKey="Saídas" fill="#cbd5e1" radius={[3, 3, 0, 0]} maxBarSize={22} />
             </BarChart>
           </ResponsiveContainer>
         </div>
         <div className="card">
-          <h2 className="font-semibold mb-3">Gastos por categoria (média/mês)</h2>
+          <h2 className="card-title mb-3">Gastos por categoria (média/mês)</h2>
           {data.cats.length === 0 ? <p className="text-sm text-slate-500">Sem gastos nos últimos 3 meses.</p> : (
             <>
               <ResponsiveContainer width="100%" height={200}>
@@ -62,7 +63,7 @@ export default function Dashboard() {
                   <Pie data={data.cats.slice(0, 8)} dataKey="value" nameKey="name" innerRadius={50} outerRadius={80}>
                     {data.cats.slice(0, 8).map((_, i) => <Cell key={i} fill={PIE[i]} />)}
                   </Pie>
-                  <Tooltip formatter={(v: number) => brl(v)} />
+                  <Tooltip formatter={(v: number) => brl(v)} cursor={{ fill: "#f8fafc" }} contentStyle={{ borderRadius: 6, borderColor: "#e2e8f0", fontSize: 12 }} />
                 </PieChart>
               </ResponsiveContainer>
               <ul className="text-sm space-y-1 mt-2">
@@ -79,7 +80,7 @@ export default function Dashboard() {
       </div>
 
       <div>
-        <h2 className="font-semibold mb-3">Diagnóstico</h2>
+        <h2 className="card-title mb-3">Diagnóstico</h2>
         <AdviceList items={data.tips} />
       </div>
     </div>
@@ -89,8 +90,8 @@ export default function Dashboard() {
 function Stat({ label, value, tone }: { label: string; value: string; tone?: 'pos' | 'neg' }) {
   return (
     <div className="card">
-      <div className="text-xs text-slate-500">{label}</div>
-      <div className={`text-xl font-bold mt-1 ${tone === 'pos' ? 'text-emerald-700' : tone === 'neg' ? 'text-red-600' : ''}`}>{value}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
+      <div className={`num text-2xl font-semibold mt-2 tracking-tight ${tone === 'neg' ? 'text-rose-600' : 'text-slate-900'}`}>{value}</div>
     </div>
   )
 }

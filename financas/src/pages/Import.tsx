@@ -69,7 +69,7 @@ export default function ImportPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Importar extrato</h1>
+      <h1 className="page-title">Importar extrato</h1>
       <div className="card space-y-4 max-w-2xl">
         <p className="text-sm text-slate-600">
           No app ou internet banking, exporte o extrato em <b>OFX</b> (recomendado) ou <b>CSV</b>. Reimportar o mesmo
@@ -90,14 +90,14 @@ export default function ImportPage() {
             ))}
           </div>
         )}
-        {msg && <p className="text-sm text-emerald-700">{msg}</p>}
+        {msg && <p className="text-sm text-emerald-600">{msg}</p>}
       </div>
 
       {rows.length > 0 && (
         <div className="card space-y-3">
           <div className="flex flex-wrap justify-between gap-2 items-center">
             <div className="text-sm">
-              {rows.length} lançamentos · <span className="text-emerald-700">+{brl(totIn)}</span> · <span className="text-red-600">-{brl(totOut)}</span>
+              {rows.length} lançamentos · <span className="text-emerald-600">+{brl(totIn)}</span> · <span className="text-rose-600">-{brl(totOut)}</span>
             </div>
             <button className="btn-primary" onClick={save} disabled={busy}>{busy ? 'Importando…' : 'Confirmar importação'}</button>
           </div>
@@ -108,7 +108,7 @@ export default function ImportPage() {
                   <tr key={r.external_id} className="border-t">
                     <td className="py-1 pr-3 whitespace-nowrap">{r.date.split('-').reverse().join('/')}</td>
                     <td className="py-1 pr-3">{r.description}</td>
-                    <td className={`py-1 text-right whitespace-nowrap ${r.amount < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{brl(r.amount)}</td>
+                    <td className={`py-1 text-right whitespace-nowrap ${r.amount < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{brl(r.amount)}</td>
                   </tr>
                 ))}
               </tbody>

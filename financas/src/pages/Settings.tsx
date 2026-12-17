@@ -37,7 +37,7 @@ export default function Settings() {
 
   return (
     <div className="space-y-6 max-w-xl">
-      <h1 className="text-2xl font-bold">Configurações</h1>
+      <h1 className="page-title">Configurações</h1>
       <div className="card space-y-3">
         <label className="label">Nome</label>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
@@ -57,11 +57,11 @@ export default function Settings() {
         <button className="btn-primary" onClick={save}>Salvar</button>
       </div>
       <div className="card space-y-3">
-        <h2 className="font-semibold">Alterar senha</h2>
+        <h2 className="card-title">Alterar senha</h2>
         <input className="input" type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} />
         <button className="btn-ghost" onClick={changePassword}>Alterar senha</button>
       </div>
-      {msg && <p className="text-sm text-emerald-700">{msg}</p>}
+      {msg && <p className="text-sm text-emerald-600">{msg}</p>}
     </div>
   )
 }

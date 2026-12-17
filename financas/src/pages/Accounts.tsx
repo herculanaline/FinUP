@@ -30,21 +30,21 @@ export default function Accounts() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Contas</h1>
+      <h1 className="page-title">Contas</h1>
       <div className="grid md:grid-cols-2 gap-4">
         {accounts.map((a) => (
           <div key={a.id} className="card flex justify-between items-start">
             <div>
               <div className="font-semibold">{a.name}</div>
               <div className="text-xs text-slate-500">{a.bank || 'Sem banco'} · {scopeLabel[a.scope]}</div>
-              <div className="text-lg font-bold mt-2">{brl(balances([a], transactions, 'todos'))}</div>
+              <div className="num text-xl font-semibold mt-2 text-slate-900">{brl(balances([a], transactions, 'todos'))}</div>
             </div>
-            <button className="text-sm text-red-600" onClick={() => remove(a.id)}>Excluir</button>
+            <button className="text-sm text-rose-600" onClick={() => remove(a.id)}>Excluir</button>
           </div>
         ))}
       </div>
       <div className="card space-y-3 max-w-xl">
-        <h2 className="font-semibold">Nova conta</h2>
+        <h2 className="card-title">Nova conta</h2>
         <input className="input" placeholder="Nome (ex.: Nubank PJ)" value={name} onChange={(e) => setName(e.target.value)} />
         <input className="input" placeholder="Banco" value={bank} onChange={(e) => setBank(e.target.value)} />
         <div className="grid grid-cols-2 gap-3">
