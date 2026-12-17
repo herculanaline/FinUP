@@ -35,6 +35,13 @@ export function remainingMonths(d: Debt) {
 
 export const cardUsed = (c: CreditCard) => c.open_amount + c.closed_amount + c.future_installments
 
+/** Limite garantido pela caixinha: o saldo da aplicação vinculada ou o valor informado. */
+export function securedLimit(c: CreditCard, invBalance?: (id: string) => number | undefined): number {
+  if (c.secured_investment_id) return invBalance?.(c.secured_investment_id) ?? 0
+  return c.secured_limit || 0
+}
+export const totalLimit = (c: CreditCard, invBalance?: (id: string) => number | undefined) => c.credit_limit + securedLimit(c, invBalance)
+
 export function scoreBand(score: number | null) {
   if (score == null) return null
   if (score <= 300) return { label: 'Baixo', tone: 'perigo' as const }
@@ -43,7 +50,7 @@ export function scoreBand(score: number | null) {
   return { label: 'Excelente', tone: 'ok' as const }
 }
 
-export function debtSummary(debts: Debt[], cards: CreditCard[], f: ScopeFilter, avgIncome: number) {
+export function debtSummary(debts: Debt[], cards: CreditCard[], f: ScopeFilter, avgIncome: number, invBalance?: (id: string) => number | undefined) {
   const ds = debts.filter((d) => inScope(d.scope, f) && d.balance > 0)
   const cs = cards.filter((c) => inScope(c.scope, f))
   const debtTotal = ds.reduce((s, d) => s + d.balance, 0)
@@ -51,7 +58,7 @@ export function debtSummary(debts: Debt[], cards: CreditCard[], f: ScopeFilter, 
   const installments = ds.reduce((s, d) => s + d.installment, 0)
   const invoices = cs.reduce((s, c) => s + (c.closed_amount || c.open_amount), 0)
   const commitment = avgIncome > 0 ? (installments / avgIncome) * 100 : null
-  const limit = cs.reduce((s, c) => s + c.credit_limit, 0)
+  const limit = cs.reduce((s, c) => s + totalLimit(c, invBalance), 0)
   const limitUse = limit > 0 ? (cardTotal / limit) * 100 : null
   return { ds, cs, debtTotal, cardTotal, total: debtTotal + cardTotal, installments, invoices, commitment, limit, limitUse }
 }
@@ -113,7 +120,7 @@ export function debtAdvice(s: ReturnType<typeof debtSummary>, score: number | nu
     else if (s.installments > 0) out.push({ level: 'ok', title: `Parcelas comprometem ${s.commitment.toFixed(0)}% da renda`, text: 'Dentro do limite recomendado de 30%.' })
   }
   if (s.limitUse != null && s.limitUse > 50) {
-    out.push({ level: 'alerta', title: `Você usa ${s.limitUse.toFixed(0)}% do limite dos cartões`, text: 'Uso alto do limite pode pesar no score e sinaliza dependência do crédito.' })
+    out.push({ level: 'alerta', title: `Você usa ${s.limitUse.toFixed(0)}% do limite dos cartões`, text: 'Considerando crédito e caixinha. Uso alto do limite pode pesar no score e sinaliza dependência do crédito.' })
   }
   const band = scoreBand(score)
   if (band && band.tone !== 'ok') {

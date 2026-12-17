@@ -66,7 +66,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const prof = p.data ? { ...(p.data as Profile), cdi_rate: Number(p.data.cdi_rate ?? 14.9), ipca_rate: Number(p.data.ipca_rate ?? 4.5), credit_score: p.data.credit_score ?? null, credit_score_date: p.data.credit_score_date ?? null } : null
     setInvestments(inv.map((x) => ({ ...x, rate_value: Number(x.rate_value) })))
     setMovements(mov.map((x) => ({ ...x, amount: Number(x.amount) })))
-    setCards(cc.map((x) => ({ ...x, credit_limit: Number(x.credit_limit), open_amount: Number(x.open_amount), closed_amount: Number(x.closed_amount), future_installments: Number(x.future_installments) })))
+    setCards(cc.map((x) => ({ ...x, credit_limit: Number(x.credit_limit), open_amount: Number(x.open_amount), closed_amount: Number(x.closed_amount), future_installments: Number(x.future_installments), secured_limit: Number(x.secured_limit ?? 0), secured_investment_id: x.secured_investment_id ?? null })))
     setDebts(db.map((x) => ({ ...x, original_amount: Number(x.original_amount), balance: Number(x.balance), installment: Number(x.installment), monthly_rate: Number(x.monthly_rate) })))
     setProfile(prof)
     setAccounts(a.map((x) => ({ ...x, initial_balance: Number(x.initial_balance) })))

@@ -98,6 +98,8 @@ create table if not exists public.debts (
   created_at timestamptz not null default now()
 );
 
+alter table public.credit_cards add column if not exists secured_limit numeric(14,2) not null default 0;
+alter table public.credit_cards add column if not exists secured_investment_id uuid references public.investments(id) on delete set null;
 alter table public.credit_cards enable row level security;
 alter table public.debts enable row level security;
 drop policy if exists "own cards" on public.credit_cards;

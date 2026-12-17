@@ -104,6 +104,8 @@ export interface CreditCard {
   open_amount: number
   closed_amount: number
   future_installments: number
+  secured_limit: number
+  secured_investment_id: string | null
 }
 
 export type DebtType = 'emprestimo' | 'consignado' | 'financiamento_veiculo' | 'financiamento_imovel' | 'cheque_especial'

@@ -3,8 +3,8 @@ import { Plus, X, Trash2, Pencil, Check } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
 import { averages, monthly } from '../lib/finance'
-import { isNeutralCategory } from '../lib/investments'
-import { cardUsed, debtAdvice, debtSummary, debtTypeLabel, debtTypes, orderDebts, remainingMonths, scoreBand, simulate, type Method } from '../lib/debts'
+import { isNeutralCategory, summarize } from '../lib/investments'
+import { cardUsed, securedLimit, totalLimit, debtAdvice, debtSummary, debtTypeLabel, debtTypes, orderDebts, remainingMonths, scoreBand, simulate, type Method } from '../lib/debts'
 import { brl, scopeLabel, type CreditCard, type Debt, type DebtType, type Scope } from '../lib/types'
 import AdviceList from '../components/Advice'
 
@@ -14,7 +14,7 @@ const monthsText = (m: number) => !Number.isFinite(m) ? 'não quita com a parcel
 const sqlHint = (msg: string) => (/relation|column|schema cache/i.test(msg) ? 'Rode o arquivo atualizacao.sql no Supabase primeiro.' : msg)
 
 export default function Debts() {
-  const { profile, transactions, categories, cards, debts, scope, reload } = useStore()
+  const { profile, transactions, categories, cards, debts, investments, movements, scope, reload } = useStore()
   const scopes: Scope[] = profile?.mode === 'ambos' ? ['pessoal', 'mei'] : [profile?.mode as Scope]
   const [cardForm, setCardForm] = useState<null | Record<string, string>>(null)
   const [debtForm, setDebtForm] = useState<null | Record<string, string | boolean>>(null)
@@ -26,9 +26,11 @@ export default function Debts() {
   const data = useMemo(() => {
     const exclude = new Set(categories.filter((c) => isNeutralCategory(c.name)).map((c) => c.id))
     const avg = averages(monthly(transactions, scope, 12, exclude), 3)
-    const s = debtSummary(debts, cards, scope, avg.entradas)
-    return { avg, s, tips: debtAdvice(s, profile?.credit_score ?? null) }
-  }, [transactions, categories, debts, cards, scope, profile])
+    const inv = summarize(investments, movements, { cdi_rate: profile?.cdi_rate ?? 14.9, ipca_rate: profile?.ipca_rate ?? 4.5 }, 'todos')
+    const invBalance = (id: string) => inv.rows.find((r) => r.inv.id === id)?.balance
+    const s = debtSummary(debts, cards, scope, avg.entradas, invBalance)
+    return { avg, s, invRows: inv.rows, invBalance, tips: debtAdvice(s, profile?.credit_score ?? null) }
+  }, [transactions, categories, debts, cards, investments, movements, scope, profile])
 
   const ordered = orderDebts(data.s.ds, method)
   const base = simulate(data.s.ds, method, 0)
@@ -38,12 +40,12 @@ export default function Debts() {
   // ---------- cartões ----------
   function newCard() {
     setErr('')
-    setCardForm({ id: '', name: '', bank: '', scope: scopes[0], credit_limit: '', closing_day: '', due_day: '', open_amount: '', closed_amount: '', future_installments: '' })
+    setCardForm({ id: '', name: '', bank: '', scope: scopes[0], credit_limit: '', closing_day: '', due_day: '', open_amount: '', closed_amount: '', future_installments: '', secured_limit: '', secured_investment_id: '' })
   }
   function editCard(c: CreditCard) {
     setErr('')
     setCardForm({ id: c.id, name: c.name, bank: c.bank ?? '', scope: c.scope, credit_limit: dec(c.credit_limit), closing_day: c.closing_day ? String(c.closing_day) : '',
-      due_day: c.due_day ? String(c.due_day) : '', open_amount: dec(c.open_amount), closed_amount: dec(c.closed_amount), future_installments: dec(c.future_installments) })
+      due_day: c.due_day ? String(c.due_day) : '', open_amount: dec(c.open_amount), closed_amount: dec(c.closed_amount), future_installments: dec(c.future_installments), secured_limit: dec(c.secured_limit), secured_investment_id: c.secured_investment_id ?? '' })
   }
   async function saveCard() {
     if (!profile || !cardForm) return
@@ -53,6 +55,7 @@ export default function Debts() {
       user_id: profile.id, scope: cardForm.scope, name: cardForm.name.trim(), bank: cardForm.bank.trim() || null,
       credit_limit: num(cardForm.credit_limit), closing_day: day(cardForm.closing_day), due_day: day(cardForm.due_day),
       open_amount: num(cardForm.open_amount), closed_amount: num(cardForm.closed_amount), future_installments: num(cardForm.future_installments),
+      secured_limit: cardForm.secured_investment_id ? 0 : num(cardForm.secured_limit), secured_investment_id: cardForm.secured_investment_id || null,
     }
     const { error } = cardForm.id ? await supabase.from('credit_cards').update(row).eq('id', cardForm.id) : await supabase.from('credit_cards').insert(row)
     if (error) return setErr(sqlHint(error.message))
@@ -163,7 +166,10 @@ export default function Debts() {
               <Field label="Nome" v={cf.name} set={(v) => setCardForm({ ...cf, name: v })} ph="Ex.: Nubank roxinho" />
               <Field label="Banco" v={cf.bank} set={(v) => setCardForm({ ...cf, bank: v })} ph="Ex.: Nubank" />
               {scopes.length > 1 && <Select label="Cartão" v={cf.scope} set={(v) => setCardForm({ ...cf, scope: v })} opts={scopes.map((s) => [s, s === 'mei' ? 'Do MEI (CNPJ)' : 'Pessoal'])} />}
-              <Field label="Limite total (R$)" v={cf.credit_limit} set={(v) => setCardForm({ ...cf, credit_limit: v })} money />
+              <Field label="Limite de crédito (R$)" v={cf.credit_limit} set={(v) => setCardForm({ ...cf, credit_limit: v })} money hint="o que o banco concede, sem contar a caixinha" />
+              <Select label="Limite garantido por caixinha" v={cf.secured_investment_id} set={(v) => setCardForm({ ...cf, secured_investment_id: v })}
+                opts={[['', 'Informar valor manualmente'], ...data.invRows.map((r) => [r.inv.id, `${r.inv.name}${r.inv.institution ? ` · ${r.inv.institution}` : ''} (${brl(r.balance)})`])]} />
+              {!cf.secured_investment_id && <Field label="Valor garantido pela caixinha (R$)" v={cf.secured_limit} set={(v) => setCardForm({ ...cf, secured_limit: v })} money hint="0 se o cartão não tiver essa opção" />}
               <Field label="Dia de fechamento" v={cf.closing_day} set={(v) => setCardForm({ ...cf, closing_day: v })} ph="Ex.: 3" />
               <Field label="Dia de vencimento" v={cf.due_day} set={(v) => setCardForm({ ...cf, due_day: v })} ph="Ex.: 10" />
               <Field label="Fatura aberta (R$)" v={cf.open_amount} set={(v) => setCardForm({ ...cf, open_amount: v })} money hint="o que já gastou e ainda não fechou" />
@@ -177,7 +183,10 @@ export default function Debts() {
         <div className="grid md:grid-cols-2 gap-4">
           {data.s.cs.map((c) => {
             const used = cardUsed(c)
-            const pct = c.credit_limit ? Math.min(100, (used / c.credit_limit) * 100) : 0
+            const sec = securedLimit(c, data.invBalance)
+            const lim = totalLimit(c, data.invBalance)
+            const pct = lim ? Math.min(100, (used / lim) * 100) : 0
+            const realPct = lim ? (used / lim) * 100 : 0
             return (
               <div key={c.id} className="rounded-md border border-slate-200 p-4 space-y-3">
                 <div className="flex justify-between items-start gap-2">
@@ -192,9 +201,12 @@ export default function Debts() {
                 </div>
                 <div>
                   <div className="flex justify-between text-sm"><span className="text-slate-600">Limite usado</span>
-                    <span className="num">{brl(used)} de {brl(c.credit_limit)}{c.credit_limit ? ` · ${Math.round(pct)}%` : ''}</span></div>
+                    <span className="num">{brl(used)} de {brl(lim)}{lim ? ` · ${Math.round(realPct)}%` : ''}</span></div>
                   <div className="h-1.5 bg-slate-100 rounded-full mt-1.5"><div className={`h-1.5 rounded-full ${pct > 80 ? 'bg-rose-500' : pct > 50 ? 'bg-amber-500' : 'bg-brand-600'}`} style={{ width: `${pct}%` }} /></div>
-                  {c.credit_limit > 0 && <div className="text-xs text-slate-500 mt-1">Disponível: {brl(Math.max(0, c.credit_limit - used))}</div>}
+                  <div className="text-xs text-slate-500 mt-1">
+                    {sec > 0 ? `Limite: ${brl(c.credit_limit)} de crédito + ${brl(sec)} garantidos pela caixinha · ` : ''}Disponível: {brl(Math.max(0, lim - used))}
+                    {used > lim && lim > 0 ? <span className="text-rose-600"> · gasto acima do limite informado: confira os valores</span> : null}
+                  </div>
                 </div>
                 <dl className="grid grid-cols-3 gap-2 text-sm">
                   <div><dt className="text-xs text-slate-500">Fatura fechada</dt><dd className="num font-medium">{brl(c.closed_amount)}</dd></div>
