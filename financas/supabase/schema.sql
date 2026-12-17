@@ -253,3 +253,10 @@ drop policy if exists "own cards" on public.credit_cards;
 create policy "own cards" on public.credit_cards for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 drop policy if exists "own debts" on public.debts;
 create policy "own debts" on public.debts for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ---------- Gastos fixos x variáveis e contas de benefício (VA/VR) ----------
+-- nature: 'fixo' | 'variavel'; vazio = o app decide pelo nome da categoria
+alter table public.categories add column if not exists nature text check (nature in ('fixo','variavel'));
+alter table public.accounts add column if not exists kind text not null default 'conta';
+alter table public.accounts add column if not exists monthly_credit numeric(14,2) not null default 0;
+alter table public.accounts add column if not exists credit_day smallint;

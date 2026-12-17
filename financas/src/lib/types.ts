@@ -22,6 +22,9 @@ export interface Account {
   scope: Scope
   initial_balance: number
   balance_date: string | null
+  kind: 'conta' | 'alimentacao' | 'refeicao'
+  monthly_credit: number
+  credit_day: number | null
 }
 
 export interface Category {
@@ -30,6 +33,7 @@ export interface Category {
   kind: 'entrada' | 'saida'
   scope: Scope
   keywords: string[]
+  nature: 'fixo' | 'variavel'
 }
 
 export interface Transaction {

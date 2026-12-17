@@ -35,8 +35,14 @@ export function accountBalance(a: Account, txs: Transaction[]) {
     .reduce((s, t) => s + Number(t.amount), 0)
 }
 
+/** Saldo das contas bancárias (sem vale-alimentação/refeição). */
 export function balances(accounts: Account[], txs: Transaction[], f: ScopeFilter) {
-  return accounts.filter((a) => inScope(a.scope, f)).reduce((s, a) => s + accountBalance(a, txs), 0)
+  return accounts.filter((a) => inScope(a.scope, f) && (a.kind ?? 'conta') === 'conta').reduce((s, a) => s + accountBalance(a, txs), 0)
+}
+
+/** Saldo dos cartões de benefício (VA/VR). */
+export function benefitBalance(accounts: Account[], txs: Transaction[], f: ScopeFilter) {
+  return accounts.filter((a) => inScope(a.scope, f) && a.kind && a.kind !== 'conta').reduce((s, a) => s + accountBalance(a, txs), 0)
 }
 
 export interface MonthRow { month: string; entradas: number; saidas: number; saldo: number }

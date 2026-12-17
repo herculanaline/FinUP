@@ -26,6 +26,12 @@ Aplicação web (React + Supabase) para controlar entradas e saídas, importar e
 - Empréstimos, financiamentos, acordos e dívidas negativadas: saldo devedor, parcelas, juros e previsão de quitação.
 - Comprometimento da renda, score informado manualmente e plano de quitação (maior juros ou menor dívida primeiro) com simulação de valor extra.
 
+## Orçamento e projeção
+- Gastos fixos x variáveis por categoria (clique para alternar) e detecção de gastos recorrentes (contas e assinaturas).
+- Projeção dos próximos 6 meses com o fim de cada parcela de dívida.
+- Onde economizar: delivery, corridas, tarifas, assinaturas, uso do VA/VR e maiores categorias variáveis, com botão para simular a economia.
+- Contas de vale-alimentação e vale-refeição, separadas do saldo em conta.
+
 ## Instalação
 
 ### 1. Supabase
