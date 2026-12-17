@@ -5,19 +5,22 @@ import { useStore } from '../lib/store'
 import { advice, averages, balances, goalPlan, inScope, monthly, projection } from '../lib/finance'
 import { brl, scopeLabel, type Scope } from '../lib/types'
 import { axis } from '../lib/format'
+import { isInvestmentCategory, summarize } from '../lib/investments'
 import AdviceList from '../components/Advice'
 
 export default function Planning() {
-  const { profile, accounts, transactions, goals, scope, reload } = useStore()
+  const { profile, accounts, transactions, categories, goals, investments, movements, scope, reload } = useStore()
   const [extra, setExtra] = useState('0')
   const [cut, setCut] = useState('0')
   const scopes: Scope[] = profile?.mode === 'ambos' ? ['pessoal', 'mei'] : [profile?.mode as Scope]
   const [g, setG] = useState({ name: '', target: '', saved: '0', date: '', scope: scopes[0] })
 
   const base = useMemo(() => {
-    const avg = averages(monthly(transactions, scope, 12), 3)
-    return { avg, bal: balances(accounts, transactions, scope) }
-  }, [transactions, accounts, scope])
+    const exclude = new Set(categories.filter((c) => isInvestmentCategory(c.name)).map((c) => c.id))
+    const avg = averages(monthly(transactions, scope, 12, exclude), 3)
+    const inv = summarize(investments, movements, { cdi_rate: profile?.cdi_rate ?? 14.9, ipca_rate: profile?.ipca_rate ?? 4.5 }, scope)
+    return { avg, bal: balances(accounts, transactions, scope) + inv.liquid }
+  }, [transactions, accounts, categories, investments, movements, profile, scope])
 
   const num = (s: string) => Number(s.replace(/\./g, '').replace(',', '.')) || 0
   const surplus = base.avg.sobra + num(extra) + num(cut)

@@ -12,7 +12,7 @@ export default function Logo({ dark = false }: { dark?: boolean }) {
     <div className="flex items-center gap-2.5">
       <LogoMark />
       <span className={`text-[17px] font-semibold tracking-tight ${dark ? 'text-white' : 'text-slate-900'}`}>
-        FinUP<span className="text-brand-600">p</span>
+        Fin<span className="text-brand-600">Up</span>
       </span>
     </div>
   )

@@ -9,6 +9,8 @@ export interface Profile {
   cnpj: string | null
   mei_annual_limit: number
   onboarded: boolean
+  cdi_rate: number
+  ipca_rate: number
 }
 
 export interface Account {
@@ -55,4 +57,31 @@ export const scopeLabel: Record<ScopeFilter, string> = {
   pessoal: 'Pessoal',
   mei: 'MEI',
   todos: 'Integrado',
+}
+
+export type InvType =
+  | 'cofrinho' | 'poupanca' | 'cdb' | 'lci_lca' | 'tesouro_selic' | 'tesouro_ipca'
+  | 'tesouro_pre' | 'fundos' | 'acoes' | 'cripto' | 'outros'
+export type RateKind = 'cdi_pct' | 'pre' | 'ipca_plus' | 'poupanca' | 'variavel'
+
+export interface Investment {
+  id: string
+  scope: Scope
+  name: string
+  institution: string | null
+  type: InvType
+  rate_kind: RateKind
+  rate_value: number
+  liquidity: 'diaria' | 'vencimento'
+  maturity_date: string | null
+  created_at: string
+}
+
+export interface InvestmentMovement {
+  id: string
+  investment_id: string
+  date: string
+  kind: 'aporte' | 'resgate' | 'rendimento'
+  amount: number
+  note: string | null
 }

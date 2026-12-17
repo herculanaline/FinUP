@@ -14,6 +14,13 @@ Aplicação web (React + Supabase) para controlar entradas e saídas, importar e
 - **MEI:** acompanhamento do faturamento anual em relação ao limite (configurável).
 - **Planejamento:** projeção de 24 meses, simulador ("e se eu ganhar ou cortar X"), metas com cálculo de viabilidade e sugestões de investimento por etapa (reserva de emergência primeiro, depois prazos maiores).
 
+## Investimentos
+- Cadastre cada cofrinho/caixinha, CDB, LCI/LCA, Tesouro, poupança ou renda variável com instituição, taxa e liquidez.
+- Registre aportes e resgates; use **Atualizar saldo** com o valor que o banco mostra: a diferença vira rendimento.
+- O app mostra rendimento acumulado, estimativa mensal bruta e líquida (IR regressivo), evolução, distribuição por instituição e quanto da reserva de emergência está coberto.
+- Transferências para cofrinhos (categoria Investimentos/Resgate de investimento) não contam como gasto nem como renda.
+- **Projeto criado antes desta versão:** rode `supabase/002_investimentos.sql` uma vez no SQL Editor.
+
 ## Instalação
 
 ### 1. Supabase

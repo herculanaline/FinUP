@@ -8,6 +8,7 @@ import Transactions from './pages/Transactions'
 import ImportPage from './pages/Import'
 import Accounts from './pages/Accounts'
 import Planning from './pages/Planning'
+import Investments from './pages/Investments'
 import Settings from './pages/Settings'
 
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/transacoes" element={<Transactions />} />
         <Route path="/importar" element={<ImportPage />} />
         <Route path="/contas" element={<Accounts />} />
+        <Route path="/investimentos" element={<Investments />} />
         <Route path="/planejamento" element={<Planning />} />
         <Route path="/configuracoes" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" />} />

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import type { Account, Category, Goal, Profile, ScopeFilter, Transaction } from './types'
+import type { Account, Category, Goal, Investment, InvestmentMovement, Profile, ScopeFilter, Transaction } from './types'
 
 interface Store {
   session: Session | null
@@ -11,6 +11,8 @@ interface Store {
   categories: Category[]
   transactions: Transaction[]
   goals: Goal[]
+  investments: Investment[]
+  movements: InvestmentMovement[]
   scope: ScopeFilter
   setScope: (s: ScopeFilter) => void
   reload: () => Promise<void>
@@ -39,19 +41,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [categories, setCategories] = useState<Category[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [goals, setGoals] = useState<Goal[]>([])
+  const [investments, setInvestments] = useState<Investment[]>([])
+  const [movements, setMovements] = useState<InvestmentMovement[]>([])
   const [scope, setScopeState] = useState<ScopeFilter>('todos')
 
   const reload = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession()
     if (!s.session) return
-    const [p, a, c, t, g] = await Promise.all([
+    const [p, a, c, t, g, inv, mov] = await Promise.all([
       supabase.from('profiles').select('*').single(),
       fetchAll<Account>('accounts', 'created_at'),
       fetchAll<Category>('categories', 'name'),
       fetchAll<Transaction>('transactions', 'date'),
       fetchAll<Goal>('goals', 'target_date'),
+      fetchAll<Investment>('investments', 'created_at').catch(() => []),
+      fetchAll<InvestmentMovement>('investment_movements', 'date').catch(() => []),
     ])
-    const prof = p.data as Profile | null
+    const prof = p.data ? { ...(p.data as Profile), cdi_rate: Number(p.data.cdi_rate ?? 14.9), ipca_rate: Number(p.data.ipca_rate ?? 4.5) } : null
+    setInvestments(inv.map((x) => ({ ...x, rate_value: Number(x.rate_value) })))
+    setMovements(mov.map((x) => ({ ...x, amount: Number(x.amount) })))
     setProfile(prof)
     setAccounts(a.map((x) => ({ ...x, initial_balance: Number(x.initial_balance) })))
     setCategories(c)
@@ -69,7 +77,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s)
       if (s) reload()
-      else { setProfile(null); setAccounts([]); setTransactions([]); setGoals([]); setCategories([]) }
+      else { setProfile(null); setAccounts([]); setTransactions([]); setGoals([]); setCategories([]); setInvestments([]); setMovements([]) }
     })
     return () => sub.subscription.unsubscribe()
   }, [reload])
@@ -80,7 +88,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Ctx.Provider value={{ session, loading, profile, accounts, categories, transactions, goals, scope, setScope, reload }}>
+    <Ctx.Provider value={{ session, loading, profile, accounts, categories, transactions, goals, investments, movements, scope, setScope, reload }}>
       {children}
     </Ctx.Provider>
   )

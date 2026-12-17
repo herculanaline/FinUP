@@ -26,7 +26,7 @@ export interface MonthRow { month: string; entradas: number; saidas: number; sal
 const ym = (d: string) => d.slice(0, 7)
 
 /** Totais por mês. No modo integrado, transferências entre MEI e pessoal são ignoradas. */
-export function monthly(txs: Transaction[], f: ScopeFilter, months = 12): MonthRow[] {
+export function monthly(txs: Transaction[], f: ScopeFilter, months = 12, exclude: Set<string> = new Set()): MonthRow[] {
   const now = new Date()
   const keys: string[] = []
   for (let i = months - 1; i >= 0; i--) {
@@ -37,6 +37,7 @@ export function monthly(txs: Transaction[], f: ScopeFilter, months = 12): MonthR
   for (const t of txs) {
     if (!inScope(t.scope, f)) continue
     if (f === 'todos' && t.is_transfer) continue
+    if (t.category_id && exclude.has(t.category_id)) continue
     const row = map.get(ym(t.date))
     if (!row) continue
     const v = Number(t.amount)
@@ -68,7 +69,7 @@ export function projection(currentBalance: number, monthlySurplus: number, month
   return out
 }
 
-export function categoryBreakdown(txs: Transaction[], cats: Category[], f: ScopeFilter, monthsBack = 3) {
+export function categoryBreakdown(txs: Transaction[], cats: Category[], f: ScopeFilter, monthsBack = 3, exclude: Set<string> = new Set()) {
   const since = new Date()
   since.setMonth(since.getMonth() - monthsBack)
   const sinceStr = since.toISOString().slice(0, 10)
@@ -77,6 +78,7 @@ export function categoryBreakdown(txs: Transaction[], cats: Category[], f: Scope
   for (const t of txs) {
     if (!inScope(t.scope, f) || t.amount >= 0 || t.date < sinceStr) continue
     if (f === 'todos' && t.is_transfer) continue
+    if (t.category_id && exclude.has(t.category_id)) continue
     const name = (t.category_id && names.get(t.category_id)) || 'Sem categoria'
     sum.set(name, (sum.get(name) ?? 0) - Number(t.amount))
   }
@@ -132,7 +134,7 @@ export function advice(opts: {
     const falta = reserve - balance
     const meses = avg.sobra > 0 ? Math.ceil(falta / avg.sobra) : null
     out.push({ level: 'alerta', title: `Prioridade: reserva de emergência (${reserveMonths} meses)`,
-      text: `Meta de ${fmt(reserve)}; faltam ${fmt(falta)}${meses ? `, cerca de ${meses} meses guardando a sobra atual` : ''}. ` +
+      text: `Meta de ${fmt(reserve)} (conta + aplicações com liquidez diária somam ${fmt(Math.max(0, balance))}); faltam ${fmt(falta)}${meses ? `, cerca de ${meses} meses guardando a sobra atual` : ''}. ` +
         'Opções de alta liquidez e baixo risco: Tesouro Selic, CDB com liquidez diária (≥100% do CDI) ou conta remunerada.' })
   } else if (avg.sobra > 0) {
     out.push({ level: 'ok', title: 'Reserva de emergência completa',

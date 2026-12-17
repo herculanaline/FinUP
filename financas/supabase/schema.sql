@@ -121,11 +121,14 @@ begin
     (new.id, 'Lazer',          'saida',   'pessoal', array['netflix','spotify','cinema','steam','prime video','disney']),
     (new.id, 'Educação',       'saida',   'pessoal', array['escola','faculdade','curso','udemy','alura']),
     (new.id, 'Dívidas/Cartão', 'saida',   'pessoal', array['fatura','cartao','cartão','emprestimo','empréstimo','financiamento']),
-    (new.id, 'Investimentos',  'saida',   'pessoal', array['aplicacao','aplicação','tesouro','cdb','corretora']),
+    (new.id, 'Investimentos',  'saida',   'pessoal', array['aplicacao','aplicação','tesouro','cdb','corretora','cofrinho','caixinha','porquinho','rdb','guardado']),
+    (new.id, 'Resgate de investimento','entrada','pessoal', array['resgate','resg ']),
     (new.id, 'Outras saídas',  'saida',   'pessoal', array[]::text[]),
     -- MEI
     (new.id, 'Vendas/Serviços','entrada', 'mei', array['pix recebido','venda','nf','recebimento','maquininha','stone','cielo','pagseguro','mercado pago']),
     (new.id, 'Outras receitas','entrada', 'mei', array[]::text[]),
+    (new.id, 'Resgate de investimento','entrada','mei', array['resgate','resg ']),
+    (new.id, 'Aplicação financeira','saida','mei', array['aplicacao','aplicação','cdb','cofrinho','caixinha','rdb','tesouro']),
     (new.id, 'DAS MEI',        'saida',   'mei', array['das','simples nacional','pgmei']),
     (new.id, 'Fornecedores',   'saida',   'mei', array['fornecedor','material','estoque']),
     (new.id, 'Ferramentas/Software','saida','mei', array['google','microsoft','adobe','hostinger','aws','canva','lovable','supabase']),
@@ -141,3 +144,50 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- ---------- Investimentos (cofrinhos, CDB, Tesouro...) ----------
+-- Taxas de referência usadas nas estimativas (o usuário ajusta em Configurações)
+alter table public.profiles add column if not exists cdi_rate  numeric(6,2) not null default 14.90;
+alter table public.profiles add column if not exists ipca_rate numeric(6,2) not null default 4.50;
+
+create table if not exists public.investments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  scope text not null check (scope in ('pessoal','mei')),
+  name text not null,
+  institution text,
+  type text not null,
+  rate_kind text not null check (rate_kind in ('cdi_pct','pre','ipca_plus','poupanca','variavel')),
+  rate_value numeric(8,4) not null default 0,
+  liquidity text not null default 'diaria' check (liquidity in ('diaria','vencimento')),
+  maturity_date date,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.investment_movements (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  investment_id uuid not null references public.investments(id) on delete cascade,
+  date date not null,
+  kind text not null check (kind in ('aporte','resgate','rendimento')),
+  amount numeric(14,2) not null,   -- aporte/resgate: valor positivo; rendimento: pode ser negativo
+  note text,
+  created_at timestamptz not null default now()
+);
+create index if not exists inv_mov_user_date on public.investment_movements(user_id, date);
+
+alter table public.investments enable row level security;
+alter table public.investment_movements enable row level security;
+
+drop policy if exists "own investments" on public.investments;
+create policy "own investments" on public.investments
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+drop policy if exists "own investment movements" on public.investment_movements;
+create policy "own investment movements" on public.investment_movements
+  for all using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and exists (select 1 from public.investments i where i.id = investment_id and i.user_id = auth.uid())
+  );
+

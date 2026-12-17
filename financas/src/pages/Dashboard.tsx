@@ -3,26 +3,29 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveCo
 import { useStore } from '../lib/store'
 import { advice, averages, balances, categoryBreakdown, monthly } from '../lib/finance'
 import { brl } from '../lib/types'
+import { isInvestmentCategory, summarize } from '../lib/investments'
 import { axis } from '../lib/format'
 import AdviceList from '../components/Advice'
 
 const PIE = ['#0f172a', '#0f766e', '#14b8a6', '#64748b', '#94a3b8', '#5eead4', '#334155', '#cbd5e1']
 
 export default function Dashboard() {
-  const { profile, accounts, transactions, categories, goals, scope } = useStore()
+  const { profile, accounts, transactions, categories, goals, investments, movements, scope } = useStore()
 
   const data = useMemo(() => {
-    const rows = monthly(transactions, scope, 12)
+    const exclude = new Set(categories.filter((c) => isInvestmentCategory(c.name)).map((c) => c.id))
+    const rows = monthly(transactions, scope, 12, exclude)
     const avg = averages(rows, 3)
     const bal = balances(accounts, transactions, scope)
+    const inv = summarize(investments, movements, { cdi_rate: profile?.cdi_rate ?? 14.9, ipca_rate: profile?.ipca_rate ?? 4.5 }, scope)
     const cur = rows[rows.length - 1]
     const year = String(new Date().getFullYear())
     const meiRevenueYear = transactions
       .filter((t) => t.scope === 'mei' && t.amount > 0 && t.date.startsWith(year) && !t.is_transfer)
       .reduce((s, t) => s + t.amount, 0)
-    const tips = advice({ scope, balance: bal, avg, goals, meiRevenueYear, meiLimit: profile?.mei_annual_limit })
-    return { rows, avg, bal, cur, tips, cats: categoryBreakdown(transactions, categories, scope, 3) }
-  }, [accounts, transactions, categories, goals, scope, profile])
+    const tips = advice({ scope, balance: bal + inv.liquid, avg, goals, meiRevenueYear, meiLimit: profile?.mei_annual_limit })
+    return { rows, avg, bal, cur, tips, inv, cats: categoryBreakdown(transactions, categories, scope, 3, exclude) }
+  }, [accounts, transactions, categories, goals, investments, movements, scope, profile])
 
   const chart = data.rows.map((r) => ({
     mes: new Date(r.month + '-01T00:00:00').toLocaleDateString('pt-BR', { month: 'short' }),
@@ -32,8 +35,9 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <h1 className="page-title">Painel</h1>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat label="Saldo atual" value={brl(data.bal)} />
+      <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <Stat label="Saldo em conta" value={brl(data.bal)} tone={data.bal < 0 ? 'neg' : undefined} />
+        <Stat label="Investido" value={brl(data.inv.total)} />
         <Stat label="Entradas no mês" value={brl(data.cur.entradas)} tone="pos" />
         <Stat label="Saídas no mês" value={brl(data.cur.saidas)} tone="neg" />
         <Stat label="Sobra média (3 meses)" value={brl(data.avg.sobra)} tone={data.avg.sobra >= 0 ? 'pos' : 'neg'} />
