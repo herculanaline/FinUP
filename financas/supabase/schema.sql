@@ -118,7 +118,13 @@ begin
     (new.id, 'Alimentação',    'saida',   'pessoal', array['ifood','mercado','supermercado','padaria','restaurante','atacadao','atacadão','assai','assaí']),
     (new.id, 'Transporte',     'saida',   'pessoal', array['uber','99app','99 pop','combustivel','combustível','posto','ipiranga','shell']),
     (new.id, 'Saúde',          'saida',   'pessoal', array['farmacia','farmácia','drogaria','pague menos','unimed','hapvida','clinica','clínica']),
-    (new.id, 'Lazer',          'saida',   'pessoal', array['netflix','spotify','cinema','steam','prime video','disney']),
+    (new.id, 'Lazer',          'saida',   'pessoal', array['cinema','steam','show','ingresso','teatro']),
+    (new.id, 'Streaming',      'saida',   'pessoal', array['netflix','spotify','prime video','primevideo','amazon prime','disney','hbo','max.com','globoplay','deezer','youtube premium','google youtube','apple.com/bill','paramount','crunchyroll','star+','telecine']),
+    (new.id, 'Presentes',      'saida',   'pessoal', array['presente']),
+    (new.id, 'Pensão',         'saida',   'pessoal', array['pensao','pensão','pensao alimenticia','pensão alimentícia']),
+    (new.id, 'Doações',        'entrada', 'pessoal', array['doacao','doação','doacoes','doações']),
+    (new.id, 'Presentes',      'entrada', 'pessoal', array['presente']),
+    (new.id, 'Pensão',         'entrada', 'pessoal', array['pensao','pensão','pensao alimenticia','pensão alimentícia']),
     (new.id, 'Educação',       'saida',   'pessoal', array['escola','faculdade','curso','udemy','alura']),
     (new.id, 'Dívidas/Cartão', 'saida',   'pessoal', array['fatura','cartao','cartão','emprestimo','empréstimo','financiamento']),
     (new.id, 'Investimentos',  'saida',   'pessoal', array['aplicacao','aplicação','tesouro','cdb','corretora','cofrinho','caixinha','porquinho','rdb','guardado','dinheiro guardado','guardar']),
@@ -139,6 +145,8 @@ begin
     (new.id, 'Taxas bancárias','saida',   'mei', array['tarifa','taxa','iof']),
     (new.id, 'Retirada (pró-labore)','saida','mei', array['pro labore','pró-labore','prolabore','retirada']),
     (new.id, 'Outras despesas','saida',   'mei', array[]::text[]);
+
+  perform public.mirror_categories(new.id);
 
   return new;
 end;
@@ -276,3 +284,30 @@ create table if not exists public.category_rules (
 alter table public.category_rules enable row level security;
 drop policy if exists "own rules" on public.category_rules;
 create policy "own rules" on public.category_rules for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ---------- Mesmas categorias em Pessoal e MEI ----------
+-- Copia para o outro escopo cada categoria que só existe em um deles.
+create or replace function public.mirror_categories(uid uuid)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.categories (user_id, name, kind, scope, keywords, nature)
+  select c.user_id, c.name, c.kind,
+         case c.scope when 'pessoal' then 'mei' else 'pessoal' end,
+         case when c.kind = 'saida' then c.keywords else '{}'::text[] end,
+         c.nature
+  from public.categories c
+  where c.user_id = uid
+    and c.name not in ('Pró-labore MEI', 'Retirada (pró-labore)')
+    and not exists (
+      select 1 from public.categories o
+      where o.user_id = c.user_id and o.name = c.name and o.kind = c.kind
+        and o.scope = case c.scope when 'pessoal' then 'mei' else 'pessoal' end
+    );
+$$;
+
+select public.mirror_categories(id) from public.profiles;
+
+

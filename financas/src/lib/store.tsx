@@ -74,7 +74,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setDebts(db.map((x) => ({ ...x, original_amount: Number(x.original_amount), balance: Number(x.balance), installment: Number(x.installment), monthly_rate: Number(x.monthly_rate) })))
     setProfile(prof)
     setAccounts(a.map((x) => ({ ...x, initial_balance: Number(x.initial_balance), kind: x.kind ?? 'conta', monthly_credit: Number(x.monthly_credit ?? 0), credit_day: x.credit_day ?? null })))
-    setCategories(c.map((x) => ({ ...x, nature: x.nature ?? (/^(moradia|educa[çc][ãa]o|d[íi]vidas\/cart[ãa]o|das mei|ferramentas\/software|sa[úu]de)$/i.test(x.name) ? 'fixo' : 'variavel') })))
+    setCategories(c.map((x) => ({ ...x, nature: x.nature ?? (/^(moradia|educa[çc][ãa]o|d[íi]vidas\/cart[ãa]o|das mei|ferramentas\/software|sa[úu]de|streaming|pens[ãa]o)$/i.test(x.name) && x.kind === 'saida' ? 'fixo' : 'variavel') })))
     setTransactions(t.map((x) => ({ ...x, amount: Number(x.amount) })))
     setGoals(g.map((x) => ({ ...x, category: x.category ?? 'outro', investment_id: x.investment_id ?? null, monthly_plan: x.monthly_plan == null ? null : Number(x.monthly_plan), target_amount: Number(x.target_amount), saved_amount: Number(x.saved_amount) })))
     if (prof && prof.mode !== 'ambos') setScopeState(prof.mode)

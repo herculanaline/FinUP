@@ -20,8 +20,13 @@ export function autoCategorize(desc: string, amount: number, scope: Scope, cats:
   const kind = amount >= 0 ? 'entrada' : 'saida'
   if (rules.length) {
     const key = merchantKey(desc)
-    const rule = rules.find((r) => r.pattern === key && r.kind === kind && r.scope === scope)
-    if (rule && cats.some((c) => c.id === rule.category_id)) return rule.category_id
+    const matches = rules.filter((r) => r.pattern === key && r.kind === kind)
+    const rule = matches.find((r) => r.scope === scope) ?? matches[0]
+    const ruleCat = rule && cats.find((c) => c.id === rule.category_id)
+    if (ruleCat) {
+      // mesma categoria (pelo nome) no escopo do lançamento; senão, a da regra
+      return cats.find((c) => c.name === ruleCat.name && c.kind === kind && c.scope === scope)?.id ?? ruleCat.id
+    }
   }
   const pool = cats.filter((c) => c.scope === scope && c.kind === kind)
   if (isOwnTransfer(desc, ownerName)) {

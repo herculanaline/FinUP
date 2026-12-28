@@ -53,7 +53,7 @@ export default function Transactions() {
     out: list.filter((t) => t.amount < 0).reduce((s, t) => s - t.amount, 0),
   }), [list])
 
-  const catsFor = (s: Scope, amount: number) => categories.filter((c) => c.scope === s && c.kind === (amount >= 0 ? 'entrada' : 'saida'))
+  const catsFor = (s: Scope, amount: number) => categories.filter((c) => c.scope === s && c.kind === (amount >= 0 ? 'entrada' : 'saida')).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
   const hasFilters = !!(catName || kind || accountId || q || period !== 'mes')
 
   function clearFilters() {
@@ -76,7 +76,7 @@ export default function Transactions() {
       byCat.set(id, [...(byCat.get(id) ?? []), t.id])
       if (learn && cat) {
         const pattern = merchantKey(t.description)
-        if (pattern.length >= 3) ruleRows.set(`${pattern}|${k}|${t.scope}`, { user_id: profile.id, pattern, kind: k, scope: t.scope, category_id: cat.id })
+        if (pattern.length >= 3) ruleRows.set(`${pattern}|${k}`, { user_id: profile.id, pattern, kind: k, scope: t.scope, category_id: cat.id })
       }
     }
     // lançamentos parecidos já existentes seguem a nova regra
@@ -85,8 +85,12 @@ export default function Transactions() {
       const targetIds = new Set(targets.map((t) => t.id))
       for (const t of transactions) {
         if (targetIds.has(t.id)) continue
-        const r = ruleRows.get(`${merchantKey(t.description)}|${t.amount >= 0 ? 'entrada' : 'saida'}|${t.scope}`)
-        if (r && t.category_id !== r.category_id) { byCat.set(r.category_id, [...(byCat.get(r.category_id) ?? []), t.id]); similar++ }
+        const k = t.amount >= 0 ? 'entrada' : 'saida'
+        const r = ruleRows.get(`${merchantKey(t.description)}|${k}`)
+        if (!r) continue
+        const name = catById.get(r.category_id)?.name
+        const target = categories.find((c) => c.name === name && c.kind === k && c.scope === t.scope)?.id ?? r.category_id
+        if (t.category_id !== target) { byCat.set(target, [...(byCat.get(target) ?? []), t.id]); similar++ }
       }
     }
     for (const [cat, ids] of byCat) {
@@ -119,11 +123,11 @@ export default function Transactions() {
     }
     const removedIds = new Set(removed ? balanceRows.map((t) => t.id) : [])
     const generic = new Set(categories.filter((c) => /^outra/i.test(c.name)).map((c) => c.id))
-    const ruleKeys = new Set(rules.map((r) => `${r.pattern}|${r.kind}|${r.scope}`))
+    const ruleKeys = new Set(rules.map((r) => `${r.pattern}|${r.kind}`))
     const byCat = new Map<string, string[]>()
     for (const t of transactions) {
       if (removedIds.has(t.id)) continue
-      const hasRule = ruleKeys.has(`${merchantKey(t.description)}|${t.amount >= 0 ? 'entrada' : 'saida'}|${t.scope}`)
+      const hasRule = ruleKeys.has(`${merchantKey(t.description)}|${t.amount >= 0 ? 'entrada' : 'saida'}`)
       if (!hasRule && t.category_id && !generic.has(t.category_id) && !isOwnTransfer(t.description, profile?.full_name)) continue
       const c = autoCategorize(t.description, t.amount, t.scope, categories, profile?.full_name, rules)
       if (c && c !== t.category_id && (hasRule || !generic.has(c))) byCat.set(c, [...(byCat.get(c) ?? []), t.id])
