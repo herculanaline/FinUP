@@ -11,7 +11,7 @@ type Row = ParsedTx & { include: boolean }
 const withInclude = (r: ParsedTx[]): Row[] => r.map((x) => ({ ...x, include: true }))
 
 export default function ImportPage() {
-  const { profile, accounts, categories, reload } = useStore()
+  const { profile, accounts, categories, rules, reload } = useStore()
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? '')
   const [rows, setRows] = useState<Row[]>([])
   const [format, setFormat] = useState<'ofx' | 'csv' | 'pdf' | null>(null)
@@ -82,7 +82,7 @@ export default function ImportPage() {
     if (!acc || !profile || !chosen.length) return
     setBusy(true); setMsg(null)
     const payload = chosen.map((r) => {
-      const category_id = autoCategorize(r.description, r.amount, acc.scope, categories, profile.full_name)
+      const category_id = autoCategorize(r.description, r.amount, acc.scope, categories, profile.full_name, rules)
       const catName = categories.find((c) => c.id === category_id)?.name ?? ''
       return {
         user_id: profile.id, account_id: acc.id, scope: acc.scope, date: r.date,

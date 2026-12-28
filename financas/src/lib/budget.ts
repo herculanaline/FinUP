@@ -6,17 +6,38 @@ import { remainingMonths } from './debts'
 
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 
-/** Os últimos N meses completos que tiveram movimento. */
-function baseMonths(txs: Transaction[], n = 3) {
-  const has = new Set(txs.map((t) => t.date.slice(0, 7)))
-  const out: string[] = []
-  const d = new Date()
-  for (let i = 1; i <= 24 && out.length < n; i++) {
-    const m = ym(new Date(d.getFullYear(), d.getMonth() - i, 1))
-    if (has.has(m)) out.push(m)
-  }
-  return out
+export interface BudgetSettings {
+  months?: string[]
+  income?: number | null
+  fixed?: number | null
+  variable?: number | null
+  debts?: number | null
+  adj?: Record<string, { income?: number; fixed?: number; variable?: number; debts?: number; note?: string }>
 }
+
+/** Totais dos meses completos com movimento (até 12, do mais recente ao mais antigo). */
+export function monthTotals(txs: Transaction[]) {
+  const map = new Map<string, { month: string; income: number; expense: number; count: number }>()
+  const cur = ym(new Date())
+  for (const t of txs) {
+    const m = t.date.slice(0, 7)
+    if (m >= cur) continue
+    const r = map.get(m) ?? { month: m, income: 0, expense: 0, count: 0 }
+    if (t.amount >= 0) r.income += t.amount; else r.expense -= t.amount
+    r.count++
+    map.set(m, r)
+  }
+  return [...map.values()].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12)
+}
+
+/** Escolhe os últimos 3 meses, ignorando meses com movimento bem menor que os outros (extrato incompleto). */
+export function defaultMonths(totals: ReturnType<typeof monthTotals>) {
+  const recent = totals.slice(0, 6)
+  const max = Math.max(0, ...recent.map((t) => t.income + t.expense))
+  return recent.filter((t) => t.income > 0 && t.expense > 0 && t.income + t.expense >= max * 0.4).slice(0, 3).map((t) => t.month)
+}
+
+export const monthName = (m: string) => new Date(m + '-01T00:00:00').toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' })
 
 export interface BudgetBase {
   months: string[]
@@ -28,10 +49,11 @@ export interface BudgetBase {
   usable: Transaction[]
 }
 
-export function budgetBase(txs: Transaction[], cats: Category[], accounts: Account[], f: ScopeFilter, neutral: Set<string>): BudgetBase {
+export function budgetBase(txs: Transaction[], cats: Category[], accounts: Account[], f: ScopeFilter, neutral: Set<string>, chosen?: string[]): BudgetBase {
   const benefitIds = new Set(accounts.filter((a) => a.kind !== 'conta').map((a) => a.id))
   const usable = txs.filter((t) => inScope(t.scope, f) && !(f === 'todos' && t.is_transfer) && !(t.category_id && neutral.has(t.category_id)))
-  const months = baseMonths(usable, 3)
+  const totals = monthTotals(usable)
+  const months = chosen && chosen.length ? chosen.filter((m) => totals.some((t) => t.month === m)) : defaultMonths(totals)
   const n = Math.max(1, months.length)
   const inBase = usable.filter((t) => months.includes(t.date.slice(0, 7)))
   const catById = new Map(cats.map((c) => [c.id, c]))
@@ -55,10 +77,10 @@ export function budgetBase(txs: Transaction[], cats: Category[], accounts: Accou
   return { months, income: income / n, fixed, variable, debtCategory, byCategory, usable }
 }
 
-export interface ProjMonth { label: string; income: number; fixed: number; debts: number; variable: number; surplus: number; balance: number; events: string[] }
+export interface ProjMonth { key: string; label: string; income: number; fixed: number; debts: number; variable: number; surplus: number; balance: number; events: string[] }
 
 /** Projeção mês a mês. Parcelas vêm das dívidas cadastradas e somem quando terminam. */
-export function projectMonths(b: BudgetBase, debts: Debt[], f: ScopeFilter, startBalance: number, months = 6, adjust = 0): ProjMonth[] {
+export function projectMonths(b: BudgetBase, debts: Debt[], f: ScopeFilter, startBalance: number, months = 6, adjust = 0, cfg: BudgetSettings = {}): ProjMonth[] {
   const ds = debts.filter((d) => inScope(d.scope, f) && d.balance > 0 && d.installment > 0)
   const useDebts = ds.length > 0
   const out: ProjMonth[] = []
@@ -68,13 +90,18 @@ export function projectMonths(b: BudgetBase, debts: Debt[], f: ScopeFilter, star
     const d = new Date(now.getFullYear(), now.getMonth() + k, 1)
     const active = ds.filter((x) => remainingMonths(x) >= k)
     const ending = ds.filter((x) => remainingMonths(x) === k)
-    const debtsV = useDebts ? active.reduce((s, x) => s + x.installment, 0) : b.debtCategory
-    const surplus = b.income - b.fixed - b.variable - debtsV + adjust
+    const key = ym(d)
+    const a = cfg.adj?.[key] ?? {}
+    const income = a.income ?? cfg.income ?? b.income
+    const fixed = a.fixed ?? cfg.fixed ?? b.fixed
+    const variable = a.variable ?? cfg.variable ?? b.variable
+    const debtsV = a.debts ?? cfg.debts ?? (useDebts ? active.reduce((s, x) => s + x.installment, 0) : b.debtCategory)
+    const surplus = income - fixed - variable - debtsV + adjust
     bal += surplus
     out.push({
-      label: d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }),
-      income: b.income, fixed: b.fixed, debts: debtsV, variable: b.variable, surplus, balance: bal,
-      events: ending.map((x) => `última parcela: ${x.name}`),
+      key, label: d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }),
+      income, fixed, debts: debtsV, variable, surplus, balance: bal,
+      events: [...(a.note ? [a.note] : []), ...ending.map((x) => `última parcela: ${x.name}`)],
     })
   }
   return out
@@ -92,6 +119,7 @@ export function recurring(b: BudgetBase) {
   const map = new Map<string, { name: string; months: Map<string, number> }>()
   for (const t of b.usable) {
     if (t.amount >= 0 || !b.months.includes(t.date.slice(0, 7))) continue
+    if (/^\s*saldo\b/i.test(t.description)) continue
     const name = merchantName(t.description)
     const cur = map.get(name.toLowerCase()) ?? { name, months: new Map() }
     cur.months.set(t.date.slice(0, 7), (cur.months.get(t.date.slice(0, 7)) ?? 0) - t.amount)

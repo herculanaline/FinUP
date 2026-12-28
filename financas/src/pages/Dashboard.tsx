@@ -6,6 +6,7 @@ import { brl } from '../lib/types'
 import { isNeutralCategory, summarize } from '../lib/investments'
 import { topMerchants } from '../lib/merchants'
 import { debtAdvice, debtSummary } from '../lib/debts'
+import { budgetBase, projectMonths } from '../lib/budget'
 import { axis } from '../lib/format'
 import AdviceList from '../components/Advice'
 
@@ -19,6 +20,8 @@ export default function Dashboard() {
     const exclude = new Set(categories.filter((c) => isNeutralCategory(c.name)).map((c) => c.id))
     const rows = monthly(transactions, scope, 12, exclude)
     const avg = averages(rows, 3)
+    const bb = budgetBase(transactions, categories, accounts, scope, exclude, profile?.budget?.months)
+    const planned = bb.months.length ? projectMonths(bb, debts, scope, 0, 1, 0, { ...(profile?.budget ?? {}), adj: {} })[0].surplus : avg.sobra
     const bal = balances(accounts, transactions, scope)
     const benefits = accounts.some((a) => a.kind && a.kind !== 'conta') ? benefitBalance(accounts, transactions, scope) : null
     const inv = summarize(investments, movements, { cdi_rate: profile?.cdi_rate ?? 14.9, ipca_rate: profile?.ipca_rate ?? 4.5 }, scope)
@@ -32,7 +35,7 @@ export default function Dashboard() {
     const since = new Date()
     if (period === 'mes') since.setDate(1); else since.setMonth(since.getMonth() - 3)
     const places = topMerchants(transactions, scope, since.toISOString().slice(0, 10), exclude, 10)
-    return { rows, avg, bal, benefits, cur, tips, inv, places, cats: categoryBreakdown(transactions, categories, scope, 3, exclude) }
+    return { rows, avg, planned, bal, benefits, cur, tips, inv, places, cats: categoryBreakdown(transactions, categories, scope, 3, exclude) }
   }, [accounts, transactions, categories, goals, investments, movements, cards, debts, scope, profile, period])
 
   const chart = data.rows.map((r) => ({
@@ -48,7 +51,7 @@ export default function Dashboard() {
         <Stat label="Investido" value={brl(data.inv.total)} />
         <Stat label="Entradas no mês" value={brl(data.cur.entradas)} tone="pos" />
         <Stat label="Saídas no mês" value={brl(data.cur.saidas)} tone="neg" />
-        <Stat label="Sobra média (3 meses)" value={brl(data.avg.sobra)} tone={data.avg.sobra >= 0 ? 'pos' : 'neg'} />
+        <Stat label="Sobra prevista / mês" value={brl(data.planned)} tone={data.planned >= 0 ? 'pos' : 'neg'} sub="detalhes em Planejamento" />
       </div>
 
       <div className="grid lg:grid-cols-3 gap-4">

@@ -4,7 +4,7 @@ import { useStore } from '../lib/store'
 import type { Mode } from '../lib/types'
 
 export default function Settings() {
-  const { profile, accounts, reload } = useStore()
+  const { profile, accounts, rules, categories, reload } = useStore()
   const [name, setName] = useState(profile?.full_name ?? '')
   const [mode, setMode] = useState<Mode>(profile?.mode ?? 'pessoal')
   const [limit, setLimit] = useState(String(profile?.mei_annual_limit ?? 81000))

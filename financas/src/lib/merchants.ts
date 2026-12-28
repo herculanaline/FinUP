@@ -4,10 +4,15 @@ import { inScope } from './finance'
 
 const GENERIC = /^(compra( no)?( cart[ãa]o)?( de)?( d[ée]bito| cr[ée]dito)?|pix( enviado)?|transfer[êe]ncia( enviada)?( pelo pix)?|pagamento( de boleto)?( efetuado)?|d[ée]bito( autom[áa]tico)?|compra|pgto|pag\*?|ted|doc|envio de pix|pix - enviado)$/i
 
+const LEADING = /^(estorno|compra|pix|transfer[êe]ncia|pagamento|pgto|d[ée]bito|cr[ée]dito|ted|doc|envio|recebimento|dep[óo]sito|saque)\b/i
+
+/** Chave estável do estabelecimento/pessoa, usada nas regras de categoria. */
+export const merchantKey = (desc: string) => merchantName(desc).toLowerCase()
+
 export function merchantName(desc: string): string {
   const parts = desc.split(/\s[-–|]\s/).map((p) => p.trim()).filter(Boolean)
-  let name = parts[0] ?? desc
-  if (parts.length > 1 && (GENERIC.test(parts[0]) || parts[0].length < 4)) name = parts[1]
+  const isGeneric = (p: string) => GENERIC.test(p) || p.length < 4 || LEADING.test(p)
+  let name = parts.find((p, i) => i === parts.length - 1 || !isGeneric(p)) ?? desc
   name = name
     .replace(/^(compra (no |com )?(cart[ãa]o )?(de )?(d[ée]bito|cr[ée]dito)|cr[ée]dito|d[ée]bito|pix enviado|transfer[êe]ncia enviada pelo pix|pagamento de boleto efetuado|pagamento efetuado|d[ée]bito autom[áa]tico)\s*[:\-]?\s*/i, '')
     .replace(/[*#]+/g, ' ')

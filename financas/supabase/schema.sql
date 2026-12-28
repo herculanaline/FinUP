@@ -257,6 +257,22 @@ create policy "own debts" on public.debts for all using (user_id = auth.uid()) w
 -- ---------- Gastos fixos x variáveis e contas de benefício (VA/VR) ----------
 -- nature: 'fixo' | 'variavel'; vazio = o app decide pelo nome da categoria
 alter table public.categories add column if not exists nature text check (nature in ('fixo','variavel'));
+alter table public.profiles add column if not exists budget jsonb;  -- ajustes manuais do orçamento/projeção
 alter table public.accounts add column if not exists kind text not null default 'conta';
 alter table public.accounts add column if not exists monthly_credit numeric(14,2) not null default 0;
 alter table public.accounts add column if not exists credit_day smallint;
+
+-- ---------- Regras de categoria aprendidas com as correções do usuário ----------
+create table if not exists public.category_rules (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  pattern text not null,              -- estabelecimento/pessoa, em minúsculas
+  kind text not null check (kind in ('entrada','saida')),
+  scope text not null check (scope in ('pessoal','mei')),
+  category_id uuid not null references public.categories(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (user_id, pattern, kind, scope)
+);
+alter table public.category_rules enable row level security;
+drop policy if exists "own rules" on public.category_rules;
+create policy "own rules" on public.category_rules for all using (user_id = auth.uid()) with check (user_id = auth.uid());

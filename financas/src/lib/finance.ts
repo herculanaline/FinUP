@@ -1,5 +1,6 @@
 // Motor de análise: médias, projeção, reserva de emergência, metas e sugestões.
-import type { Account, Category, Goal, Scope, ScopeFilter, Transaction } from './types'
+import type { Account, Category, CategoryRule, Goal, Scope, ScopeFilter, Transaction } from './types'
+import { merchantKey } from './merchants'
 
 export const inScope = (s: Scope, f: ScopeFilter) => f === 'todos' || s === f
 
@@ -14,9 +15,14 @@ export function isOwnTransfer(desc: string, ownerName?: string | null) {
   return d.includes(parts[0]) && d.includes(parts[parts.length - 1])
 }
 
-export function autoCategorize(desc: string, amount: number, scope: Scope, cats: Category[], ownerName?: string | null): string | null {
+export function autoCategorize(desc: string, amount: number, scope: Scope, cats: Category[], ownerName?: string | null, rules: CategoryRule[] = []): string | null {
   const d = desc.toLowerCase()
   const kind = amount >= 0 ? 'entrada' : 'saida'
+  if (rules.length) {
+    const key = merchantKey(desc)
+    const rule = rules.find((r) => r.pattern === key && r.kind === kind && r.scope === scope)
+    if (rule && cats.some((c) => c.id === rule.category_id)) return rule.category_id
+  }
   const pool = cats.filter((c) => c.scope === scope && c.kind === kind)
   if (isOwnTransfer(desc, ownerName)) {
     const t = pool.find((c) => /^transfer[êe]ncia entre contas$/i.test(c.name))

@@ -13,6 +13,7 @@ export interface Profile {
   ipca_rate: number
   credit_score: number | null
   credit_score_date: string | null
+  budget: import('./budget').BudgetSettings | null
 }
 
 export interface Account {
@@ -130,4 +131,12 @@ export interface Debt {
   due_day: number | null
   negative: boolean
   notes: string | null
+}
+
+export interface CategoryRule {
+  id: string
+  pattern: string
+  kind: 'entrada' | 'saida'
+  scope: Scope
+  category_id: string
 }
